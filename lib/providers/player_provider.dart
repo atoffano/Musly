@@ -219,6 +219,24 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _audioHandler.onSeekTo = seek;
     _audioHandler.onTogglePlayPause = togglePlayPause;
     _audioHandler.onSetRemoteVolume = _onRemoteVolumeChange;
+    _audioHandler.onSetRepeatMode = (mode) {
+      switch (mode) {
+        case AudioServiceRepeatMode.none:
+          setRepeatMode(RepeatMode.off);
+          break;
+        case AudioServiceRepeatMode.one:
+          setRepeatMode(RepeatMode.one);
+          break;
+        case AudioServiceRepeatMode.all:
+        case AudioServiceRepeatMode.group:
+          setRepeatMode(RepeatMode.all);
+          break;
+      }
+    };
+    _audioHandler.onSetShuffleMode = (mode) {
+      final enabled = mode != AudioServiceShuffleMode.none;
+      toggleShuffle(forceValue: enabled);
+    };
   }
 
   void _saveQueueState() {
@@ -1078,7 +1096,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _sleepTimerFadePeriodicTimer?.cancel();
     final steps = fadeDurationSeconds.clamp(5, 300);
     const stepDuration = Duration(seconds: 1);
-    final originalVolume = _volume;
+    final originalVolume = _audioPlayer.volume > 0
+        ? _audioPlayer.volume
+        : getEffectiveVolumeForSong(_currentSong);
     int step = 0;
     _sleepTimerFadePeriodicTimer = Timer.periodic(stepDuration, (t) {
       step++;
@@ -1094,7 +1114,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   void _doSleepTimerStop() {
     _sleepTimerFadePeriodicTimer?.cancel();
     _sleepTimerFadePeriodicTimer = null;
-    _audioPlayer.setVolume(_volume);
+    _audioPlayer.setVolume(getEffectiveVolumeForSong(_currentSong));
     pause();
     _sleepTimer = null;
     _sleepTimerEnd = null;
@@ -1106,10 +1126,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   void _initializePlayer() {
     _configureAudioSession();
+    _replayGainService.initialize();
 
     _storageService.getVolume().then((savedVolume) {
       _volume = savedVolume;
-      _audioPlayer.setVolume(_volume);
+      _audioPlayer.setVolume(getEffectiveVolumeForSong(_currentSong));
       notifyListeners();
     });
 
@@ -1125,6 +1146,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _storageService.getRepeatMode().then((saved) {
       _repeatMode =
           RepeatMode.values[saved.clamp(0, RepeatMode.values.length - 1)];
+      _applyRepeatModeToAudioPlayer();
       notifyListeners();
     });
 
@@ -1179,6 +1201,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         if (state.processingState == ProcessingState.buffering && !wasPlaying) {
           debugPrint(
               '[Player] âŸ³ Buffering: "${_currentSong?.title ?? 'unknown'}"');
+        }
+
+        if (state.processingState == ProcessingState.ready ||
+            (state.playing && !wasPlaying)) {
+          if (!_isFading) {
+            _applyReplayGain(_currentSong).catchError((_) {});
+          }
         }
 
         if (wasPlaying != _isPlaying && !_reactivatingSession) {
@@ -1244,6 +1273,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
             index != _currentIndex &&
             !_isRenderingRemotely &&
             _concatenatingSource != null) {
+          if (index >= 0 && index < _queue.length) {
+            _applyReplayGain(_queue[index]).catchError((_) {});
+          }
           _onCurrentIndexChanged(index).catchError((e) {
             debugPrint('[Player] _onCurrentIndexChanged error: $e');
           });
@@ -1368,6 +1400,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     if (_concatenatingSource != null && !_isRenderingRemotely) {
+      if (_repeatMode == RepeatMode.one) {
+        await seek(Duration.zero);
+        await play();
+        return;
+      } else if (_repeatMode == RepeatMode.all && _queue.isNotEmpty) {
+        await _audioPlayer.seek(Duration.zero, index: 0);
+        await play();
+        return;
+      }
       await _handleEndOfQueue();
       return;
     }
@@ -1602,6 +1643,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           final targetIndex =
               startIndex ?? playlist.indexWhere((s) => s.id == song.id);
           if (targetIndex != -1 && targetIndex != _currentIndex) {
+            _isCrossfadingOut = false;
+            if (targetIndex >= 0 && targetIndex < _queue.length) {
+              _applyReplayGain(_queue[targetIndex]).catchError((_) {});
+            }
             await _audioPlayer.seek(Duration.zero, index: targetIndex);
             return;
           } else if (targetIndex == _currentIndex && !_isPlaying) {
@@ -1746,11 +1791,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         }
         return;
       } else {
+        _isCrossfadingOut = false;
+
         if (song.isYouTube) {
           _concatenatingSource = null;
           final playUrl = await _resolvePlayableUrl(song);
           await _audioPlayer.setUrl(playUrl);
-          _applyReplayGain(song).catchError((_) {});
+          await _applyReplayGain(song);
           await _ensureAudioFocus(() => _audioPlayer.play());
         } else if (_gaplessEnabled) {
           try {
@@ -1768,7 +1815,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
               rethrow;
             }
           }
-          _applyReplayGain(song).catchError((_) {});
+          await _applyReplayGain(song);
           await _ensureAudioFocus(() => _audioPlayer.play());
         } else {
           final String playUrl;
@@ -2087,12 +2134,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
       await _ensureAudioFocus(() async {
         try {
+          await _applyReplayGain(_currentSong);
           await _audioPlayer.play();
           await _fadeIn();
         } catch (e) {
           debugPrint('Error playing audio: $e, attempting recovery...');
           if (_currentSong != null) {
             await _prepareCurrentSong();
+            await _applyReplayGain(_currentSong);
             await _audioPlayer.play();
             await _fadeIn();
           }
@@ -2164,15 +2213,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> _fadeIn() async {
     _stopFade();
 
+    final targetVolume = getEffectiveVolumeForSong(_currentSong);
+
     if (!_fadeSettingsService.getFadeEnabled()) {
-      await _audioPlayer.setVolume(_volume);
+      await _audioPlayer.setVolume(targetVolume);
       return;
     }
 
     final fadeDurationMs = _fadeSettingsService.getFadeDurationMs();
     final steps = 20;
     final stepDurationMs = fadeDurationMs ~/ steps;
-    final volumeStep = _volume / steps;
+    final volumeStep = targetVolume / steps;
 
     _isFading = true;
     await _audioPlayer.setVolume(0.0);
@@ -2187,7 +2238,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       }
       currentStep++;
       final newVolume = volumeStep * currentStep;
-      await _audioPlayer.setVolume(newVolume.clamp(0.0, _volume));
+      await _audioPlayer.setVolume(newVolume.clamp(0.0, targetVolume));
     });
   }
 
@@ -2465,8 +2516,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
   }
 
-  void setRepeatMode(RepeatMode mode) {
-    _repeatMode = mode;
+  void _applyRepeatModeToAudioPlayer() {
     switch (_repeatMode) {
       case RepeatMode.off:
         _audioPlayer.setLoopMode(LoopMode.off);
@@ -2478,6 +2528,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         _audioPlayer.setLoopMode(LoopMode.one);
         break;
     }
+  }
+
+  void setRepeatMode(RepeatMode mode) {
+    _repeatMode = mode;
+    _applyRepeatModeToAudioPlayer();
     _storageService.saveRepeatMode(_repeatMode.index);
 
     notifyListeners();
@@ -2936,6 +2991,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   Future<void> adoptTrackAt(int newIndex) async {
     if (newIndex < 0 || newIndex >= _queue.length) return;
 
+    _isCrossfadingOut = false;
     _currentIndex = newIndex;
     _currentSong = _queue[_currentIndex];
     _lastPreloadedSongId = null;
@@ -2947,6 +3003,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
     _resolvedArtworkUrl = null;
 
+    if (_currentSong != null) {
+      await _applyReplayGain(_currentSong);
+    }
+
     _resetScrobbleTracking(_currentSong!);
     _hasScrobbledCurrentSong = false;
     notifyListeners();
@@ -2955,31 +3015,39 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     _performScrobble(_currentSong!, submission: false);
 
     await _refreshArtworkUrl();
-    if (_currentSong != null) {
-      await _applyReplayGain(_currentSong);
-    }
 
     _updateAllServices();
     _updateAndroidAuto();
   }
 
-  Future<void> _applyReplayGain(Song? song) async {
-    await _replayGainService.initialize();
-
+  double getEffectiveVolumeForSong(Song? song) {
     final replayGainMultiplier = _replayGainService.calculateVolumeMultiplier(
       trackGain: song?.replayGainTrackGain,
       albumGain: song?.replayGainAlbumGain,
       trackPeak: song?.replayGainTrackPeak,
       albumPeak: song?.replayGainAlbumPeak,
     );
+    return (_volume * replayGainMultiplier).clamp(0.0, 1.0);
+  }
+
+  Future<void> _applyReplayGain(Song? song) async {
+    if (_isRenderingRemotely ||
+        _castService.isConnected ||
+        _upnpService.isConnected) {
+      return;
+    }
+
+    await _replayGainService.initialize();
 
     // initialize() above is awaited, so two rapid transitions can reach this
     // line out of order and leave an outgoing track's gain as the last write.
     // The gain belongs to [song]; if something else is playing by now, the
     // transition that overtook us has already applied its own.
-    if (song != null && _currentSong?.id != song.id) return;
+    if (song != null && _currentSong != null && _currentSong?.id != song.id) {
+      return;
+    }
 
-    final effectiveVolume = _volume * replayGainMultiplier;
+    final effectiveVolume = getEffectiveVolumeForSong(song ?? _currentSong);
     await _audioPlayer.setVolume(effectiveVolume);
   }
 
@@ -3020,6 +3088,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     Timer.periodic(Duration(milliseconds: stepDurationMs), (timer) {
       if (!_isCrossfadingOut || !_isPlaying || step >= steps) {
         timer.cancel();
+        _isCrossfadingOut = false;
         return;
       }
       step++;
@@ -3136,6 +3205,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     _audioPlayer.stop().catchError((_) {});
+    _audioPlayer.dispose().catchError((_) {});
 
     _audioHandler.customAction('dispose').catchError((e) {
       debugPrint('Error disposing audio handler: $e');

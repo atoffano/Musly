@@ -20,7 +20,7 @@ class _FakeAdapter implements HttpClientAdapter {
   ) async {
     final data = resolver(options);
     return ResponseBody.fromString(
-      data is String ? data : jsonEncode(data),
+      data is String ? data as String : jsonEncode(data),
       200,
       headers: {Headers.contentTypeHeader: ['application/json']},
     );

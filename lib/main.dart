@@ -8,14 +8,12 @@ import 'dart:async';
 import 'package:window_manager/window_manager.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 
 import 'l10n/app_localizations.dart';
 import 'models/server_config.dart';
 import 'services/services.dart';
 import 'services/audio_handler.dart';
-import 'services/android_auto_service.dart';
 import 'services/transcoding_service.dart';
 import 'services/local_music_service.dart';
 import 'services/analytics_service.dart';
