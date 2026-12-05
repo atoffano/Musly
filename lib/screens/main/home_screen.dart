@@ -345,13 +345,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           HorizontalScrollSection(
                             title: 'Jump back in',
                             padding: EdgeInsets.symmetric(horizontal: hPad),
-                            cardSize: isDesktop ? 180 : 155,
+                            cardSize: _homeCardSize(isDesktop),
+                            itemSpacing: _homeCardSpacing,
+                            listHeight: _homeListHeight(isDesktop),
                             children: recentAlbums.take(12).map((album) {
                               return MediaCard(
                                 title: album.name,
                                 subtitle: album.artist,
                                 coverArt: album.coverArt,
-                                size: isDesktop ? 180 : 155,
+                                size: _homeCardSize(isDesktop),
+                                flat: true,
                                 onTap: () => _openAlbum(context, album.id),
                                 onPlayPressed: () =>
                                     _playAlbum(context, album.id),
@@ -413,8 +416,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             }
 
                             final effectiveBridgeUrl = _resolveBridgeUrl();
-                            final cardSize = isDesktop ? 160.0 : 130.0;
-                            final totalHeight = cardSize + 56.0;
+                            final cardSize = _homeCardSize(isDesktop);
+                            final totalHeight = _homeListHeight(isDesktop);
 
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -626,19 +629,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           HorizontalScrollSection(
                             title: 'Your Playlists',
                             padding: EdgeInsets.symmetric(horizontal: hPad),
-                            cardSize: isDesktop ? 180 : 155,
+                            cardSize: _homeCardSize(isDesktop),
+                            itemSpacing: _homeCardSpacing,
+                            listHeight: _homeListHeight(isDesktop),
                             children: playlists.take(12).map((playlist) {
-                              final cardSize = isDesktop ? 180.0 : 155.0;
+                              final cardSize = _homeCardSize(isDesktop);
                               return MediaCard(
                                 title: playlist.name,
                                 subtitle: 'Playlist • Musly',
                                 coverArt: playlist.coverArt,
                                 artwork: PlaylistArtwork(
                                   playlist: playlist,
-                                  size: cardSize - 24,
-                                  borderRadius: 4,
+                                  size: cardSize,
+                                  borderRadius: 10,
                                 ),
                                 size: cardSize,
+                                flat: true,
                                 onTap: () => _openPlaylist(context, playlist),
                               );
                             }).toList(),
@@ -666,7 +672,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           HorizontalScrollSection(
                             title: 'Artists You Love',
                             padding: EdgeInsets.symmetric(horizontal: hPad),
-                            cardSize: isDesktop ? 160 : 140,
+                            cardSize: _homeCardSize(isDesktop),
+                            itemSpacing: _homeCardSpacing,
+                            listHeight: _homeListHeight(isDesktop),
                             children: artists.take(10).map((artist) {
                               final coverArt = artist.coverArt ??
                                   artist.artistImageUrl ??
@@ -678,7 +686,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 subtitle: 'Artist',
                                 coverArt: coverArt,
                                 isRound: true,
-                                size: isDesktop ? 160 : 140,
+                                size: _homeCardSize(isDesktop),
+                                flat: true,
                                 onTap: () => _openArtist(context, artist.id),
                               );
                             }).toList(),
@@ -834,18 +843,21 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isDesktop,
     required double hPad,
   }) {
-    final cardSize = isDesktop ? 180.0 : 155.0;
+    final cardSize = _homeCardSize(isDesktop);
 
     return HorizontalScrollSection(
       title: title,
       padding: EdgeInsets.symmetric(horizontal: hPad),
       cardSize: cardSize,
+      itemSpacing: _homeCardSpacing,
+      listHeight: _homeListHeight(isDesktop),
       children: songs.take(12).map((song) {
         return MediaCard(
           title: song.title,
           subtitle: song.artist,
           coverArt: song.coverArt,
           size: cardSize,
+          flat: true,
           onTap: () => _playSong(context, song, songs),
           onPlayPressed: () => _playSong(context, song, songs),
         );
@@ -1060,6 +1072,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Fork: every horizontal Home row uses the same flat card metrics as the
+/// YouTube Music "Featured Playlists" row (no card background).
+double _homeCardSize(bool isDesktop) => isDesktop ? 160.0 : 130.0;
+double _homeListHeight(bool isDesktop) => _homeCardSize(isDesktop) + 56.0;
+const double _homeCardSpacing = 10.0;
+
 class _FeaturedPlaylistSquareCard extends StatelessWidget {
   final MoodPlaylist playlist;
   final VoidCallback onTap;
@@ -1230,7 +1248,7 @@ class _FavoritePlaylistRowState extends State<_FavoritePlaylistRow> {
     final songs = _songs();
     if (songs.isEmpty) return const SizedBox.shrink();
 
-    final cardSize = widget.isDesktop ? 180.0 : 155.0;
+    final cardSize = _homeCardSize(widget.isDesktop);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 28),
@@ -1238,6 +1256,8 @@ class _FavoritePlaylistRowState extends State<_FavoritePlaylistRow> {
         title: widget.playlist.name,
         padding: EdgeInsets.symmetric(horizontal: widget.hPad),
         cardSize: cardSize,
+        itemSpacing: _homeCardSpacing,
+        listHeight: _homeListHeight(widget.isDesktop),
         onSeeAllTap: widget.onOpen,
         children: songs.take(12).map((song) {
           return MediaCard(
@@ -1245,6 +1265,7 @@ class _FavoritePlaylistRowState extends State<_FavoritePlaylistRow> {
             subtitle: song.artist,
             coverArt: song.coverArt,
             size: cardSize,
+            flat: true,
             onTap: () => widget.onPlaySong(song, songs),
             onPlayPressed: () => widget.onPlaySong(song, songs),
           );

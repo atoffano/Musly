@@ -14,6 +14,10 @@ class MediaCard extends StatefulWidget {
   final double size;
   final bool isRound;
 
+  /// Fork: borderless "Featured Playlists"-style card (no card background or
+  /// inner padding; artwork fills [size] with 10px radius and a soft shadow).
+  final bool flat;
+
   const MediaCard({
     super.key,
     this.coverArt,
@@ -24,6 +28,7 @@ class MediaCard extends StatefulWidget {
     this.onPlayPressed,
     this.size = 180,
     this.isRound = false,
+    this.flat = false,
   });
 
   @override
@@ -42,6 +47,30 @@ class _MediaCardState extends State<MediaCard> {
     try {
       isTv = Provider.of<TvDetectionService>(context).isTvMode;
     } catch (_) {}
+
+    final flat = widget.flat;
+    final radius = widget.isRound ? 999.0 : (flat ? 10.0 : 4.0);
+    final artSize = flat ? widget.size : widget.size - 24;
+    final active = _isHovered || _isFocused;
+    final List<BoxShadow> artShadow = active
+        ? [
+            BoxShadow(
+              color: isTv
+                  ? Colors.white.withValues(alpha: 0.25)
+                  : Colors.black.withValues(alpha: 0.3),
+              blurRadius: isTv ? 24 : 16,
+              offset: Offset(0, isTv ? 0 : 8),
+            ),
+          ]
+        : flat
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : const [];
 
     return RepaintBoundary(
       child: FocusableActionDetector(
@@ -71,13 +100,17 @@ class _MediaCardState extends State<MediaCard> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               width: widget.size,
-              padding: const EdgeInsets.all(12),
+              padding: flat ? EdgeInsets.zero : const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? AppTheme.darkCard : AppTheme.lightCard,
-                borderRadius: BorderRadius.circular(8),
-                border: isTv && _isFocused
-                    ? Border.all(color: Colors.white, width: 3.0)
-                    : Border.all(color: Colors.transparent, width: 3.0),
+                color: flat
+                    ? Colors.transparent
+                    : (isDark ? AppTheme.darkCard : AppTheme.lightCard),
+                borderRadius: BorderRadius.circular(flat ? 10 : 8),
+                border: flat
+                    ? null
+                    : isTv && _isFocused
+                        ? Border.all(color: Colors.white, width: 3.0)
+                        : Border.all(color: Colors.transparent, width: 3.0),
               ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -90,30 +123,21 @@ class _MediaCardState extends State<MediaCard> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
-                      borderRadius:
-                          BorderRadius.circular(widget.isRound ? 999 : 4),
-                        boxShadow: (_isHovered || _isFocused)
-                          ? [
-                              BoxShadow(
-                                color: isTv 
-                                  ? Colors.white.withValues(alpha: 0.25)
-                                  : Colors.black.withValues(alpha: 0.3),
-                                blurRadius: isTv ? 24 : 16,
-                                offset: Offset(0, isTv ? 0 : 8),
-                              ),
-                            ]
-                          : [],
+                      borderRadius: BorderRadius.circular(radius),
+                      border: flat && isTv && _isFocused
+                          ? Border.all(color: Colors.white, width: 3.0)
+                          : null,
+                      boxShadow: artShadow,
                     ),
                     child: Stack(
                       children: [
                         ClipRRect(
-                          borderRadius:
-                              BorderRadius.circular(widget.isRound ? 999 : 4),
+                          borderRadius: BorderRadius.circular(radius),
                           child: widget.artwork ??
                               AlbumArtwork(
                                 coverArt: widget.coverArt,
-                                size: widget.size - 24,
-                                borderRadius: widget.isRound ? 999 : 4,
+                                size: artSize,
+                                borderRadius: radius,
                               ),
                         ),
                         if (_isHovered && widget.onPlayPressed != null)
@@ -128,25 +152,36 @@ class _MediaCardState extends State<MediaCard> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: flat ? 8 : 12),
                 Text(
                   widget.title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: flat
+                      ? TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.black87,
+                        )
+                      : theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (widget.subtitle != null) ...[
-                  const SizedBox(height: 4),
+                  if (!flat) const SizedBox(height: 4),
                   Text(
                     widget.subtitle!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isDark
-                          ? AppTheme.darkSecondaryText
-                          : AppTheme.lightSecondaryText,
-                    ),
-                    maxLines: 2,
+                    style: flat
+                        ? TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : Colors.black54,
+                          )
+                        : theme.textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? AppTheme.darkSecondaryText
+                                : AppTheme.lightSecondaryText,
+                          ),
+                    maxLines: flat ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

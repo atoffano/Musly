@@ -12,6 +12,7 @@ import '../detail/album_screen.dart';
 import '../../utils/navigation_helper.dart';
 
 enum AlbumCollectionType {
+  all,
   recent,
   newest,
   topRated,
@@ -47,6 +48,13 @@ class AlbumCollectionScreen extends StatefulWidget {
 
   const AlbumCollectionScreen.starred({super.key})
       : type = AlbumCollectionType.starred,
+        customTitle = null,
+        initialAlbums = null,
+        customFetcher = null;
+
+  /// Fork: every album in the library, newest additions first.
+  const AlbumCollectionScreen.all({super.key})
+      : type = AlbumCollectionType.all,
         customTitle = null,
         initialAlbums = null,
         customFetcher = null;
@@ -106,6 +114,15 @@ class _AlbumCollectionScreenState extends State<AlbumCollectionScreen> {
         final subsonic = Provider.of<SubsonicService>(context, listen: false);
 
         switch (widget.type) {
+          case AlbumCollectionType.all:
+            final library =
+                Provider.of<LibraryProvider>(context, listen: false);
+            await library.ensureLibraryLoaded();
+            final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+            albums = List<Album>.from(library.cachedAllAlbums)
+              ..sort((a, b) =>
+                  (b.created ?? epoch).compareTo(a.created ?? epoch));
+            break;
           case AlbumCollectionType.newest:
             albums = await subsonic.getAlbumList(type: 'newest', size: 60);
             break;
@@ -165,6 +182,8 @@ class _AlbumCollectionScreenState extends State<AlbumCollectionScreen> {
     }
     final l10n = AppLocalizations.of(context);
     switch (widget.type) {
+      case AlbumCollectionType.all:
+        return l10n?.allAlbums ?? 'All Albums';
       case AlbumCollectionType.newest:
         return l10n?.categoryNewReleases ?? 'New Releases';
       case AlbumCollectionType.topRated:
@@ -512,6 +531,15 @@ class TopRatedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const AlbumCollectionScreen.topRated();
+  }
+}
+
+class AllAlbumsScreen extends StatelessWidget {
+  const AllAlbumsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const AlbumCollectionScreen.all();
   }
 }
 

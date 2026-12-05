@@ -591,7 +591,9 @@ class _SearchScreenState extends State<SearchScreen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            ...songs.take(_selectedFilter == 'All' ? 5 : 20).map((song) {
+            // Fork: show every song returned (library + YouTube Music),
+            // not just the first 5/20.
+            ...songs.map((song) {
               return SongTile(
                 song: song,
                 onTap: () => _playSong(song),

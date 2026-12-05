@@ -99,6 +99,9 @@ class SubsonicService {
   Future<void> configure(ServerConfig config) async {
     _config = config;
     _activeBaseUrl = config.normalizedUrl;
+    _clientSalt = await StorageService().getOrCreateSubsonicSalt();
+    _stableAuthParams = null;
+
     if (config.isJellyfin) {
       _jellyfin ??= JellyfinService();
       _jellyfin!.configure(config);
@@ -136,12 +139,20 @@ class SubsonicService {
         }
       }
     }
-
-    _clientSalt = await StorageService().getOrCreateSubsonicSalt();
-    _stableAuthParams = null;
   }
 
-  String? get bridgeUrl => _config?.bridgeUrl;
+  String? get bridgeUrl {
+    final base = activeBaseUrl;
+    if (base.isNotEmpty) {
+      try {
+        final uri = Uri.parse(base);
+        if (uri.host.isNotEmpty) {
+          return '${uri.scheme}://${uri.host}:8788';
+        }
+      } catch (_) {}
+    }
+    return _config?.bridgeUrl;
+  }
 
   bool get isYoutube => false;
 

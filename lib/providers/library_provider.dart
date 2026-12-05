@@ -1059,6 +1059,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
             .toList();
         _randomSongs =
             _randomSongs.where((s) => !removedIds.contains(s.id)).toList();
+        await _db.deleteSongs(removedIds.toList());
         await _saveCachedData();
         notifyListeners();
       }
@@ -1094,6 +1095,8 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
       _recentAlbums = _recentAlbums.where((a) => a.id != albumId).toList();
       _cachedAllAlbums =
           _cachedAllAlbums.where((a) => a.id != albumId).toList();
+      await _db.deleteSongs(removedIds.toList());
+      await _db.deleteAlbum(albumId);
       await _saveCachedData();
       notifyListeners();
     }
@@ -1102,9 +1105,22 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
   }
 
   Future<void> deleteSong(String songId) async {
-    await _subsonicService.deleteSong(songId);
+    final bridgeUrl = _bridgeBaseUrl();
+    if (bridgeUrl != null && bridgeUrl.isNotEmpty) {
+      final removed = await _muslyBackendService.deleteSong(
+        bridgeUrl,
+        '',
+        songId: songId,
+      );
+      if (!removed) {
+        throw Exception('Song is not currently saved in the bridge state');
+      }
+    } else {
+      await _subsonicService.deleteSong(songId);
+    }
     _cachedAllSongs = _cachedAllSongs.where((s) => s.id != songId).toList();
     _randomSongs = _randomSongs.where((s) => s.id != songId).toList();
+    await _db.deleteSong(songId);
     await _saveCachedData();
     notifyListeners();
   }

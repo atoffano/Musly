@@ -402,10 +402,12 @@ class _LibrarySection extends StatelessWidget {
                       onTap: () {
                         // Fork: playlist import goes through the
                         // music-pipeline bridge (no client-side importer).
-                        final bridgeUrl = Provider.of<AuthProvider>(context,
+                        final bridgeUrl = Provider.of<SubsonicService>(context,
                                 listen: false)
-                            .config
-                            ?.bridgeUrl;
+                            .bridgeUrl ??
+                            Provider.of<AuthProvider>(context, listen: false)
+                                .config
+                                ?.bridgeUrl;
                         Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => SpotifyMigrationScreen(
                                 bridgeUrl: bridgeUrl)));

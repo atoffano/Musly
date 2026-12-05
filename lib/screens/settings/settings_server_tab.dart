@@ -610,7 +610,9 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
   }
 
   Widget _buildMusicPipelineSection(BuildContext context, ServerConfig? config) {
-    final bridgeUrl = config?.bridgeUrl;
+    final bridgeUrl =
+        Provider.of<SubsonicService>(context, listen: false).bridgeUrl ??
+            config?.bridgeUrl;
     return SettingsSectionCard(
       title: 'Music Pipeline Bridge',
       children: [

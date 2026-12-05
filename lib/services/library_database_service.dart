@@ -321,6 +321,34 @@ class LibraryDatabaseService {
     );
   }
 
+  Future<int> deleteSong(String songId) async {
+    final db = await database;
+    return await db.delete(
+      'songs',
+      where: 'id = ?',
+      whereArgs: [songId],
+    );
+  }
+
+  Future<void> deleteSongs(List<String> songIds) async {
+    if (songIds.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    for (final id in songIds) {
+      batch.delete('songs', where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<int> deleteAlbum(String albumId) async {
+    final db = await database;
+    return await db.delete(
+      'albums',
+      where: 'id = ?',
+      whereArgs: [albumId],
+    );
+  }
+
   Future<void> setSongStarred(String songId, bool starred) async {
     final db = await database;
     await db.update(

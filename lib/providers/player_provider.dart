@@ -79,6 +79,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   final Map<String, YouTubeSaveState> _youtubeSaveStates = {};
   final Map<String, String> _youtubeSaveErrors = {};
   final Set<String> _youtubeSaveLocks = {};
+  // Fork: server-library song ids deleted via the bridge this session, so the
+  // fullscreen player flips its green check back to '+' immediately.
+  final Set<String> _removedLibrarySongIds = {};
   final Map<String, Timer> _youtubePollingTimers = {};
 
   /// True when audio renders on another device rather than this phone.
@@ -692,9 +695,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   bool isYouTubeSaveBusy(Song song) {
     final key = _youtubeKey(song);
     if (key == null) {
-      return false;
+      return _youtubeSaveLocks.contains('song:${song.id}');
     }
     return _youtubeSaveLocks.contains(key);
+  }
+
+  /// Fork: whether [song] is currently in the user's library — either saved
+  /// through the music-pipeline bridge (YouTube source) or a regular track
+  /// served by the library server. Local device files never count.
+  bool isInLibrary(Song song) {
+    if (_youtubeKey(song) != null || song.isYouTube) {
+      return isYouTubeSaved(song);
+    }
+    if (song.isLocal || song.id.isEmpty) {
+      return false;
+    }
+    return !_removedLibrarySongIds.contains(song.id);
   }
 
   bool isYouTubeSaved(Song song) {
@@ -843,6 +859,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
       await _libraryProvider?.refreshAllSongsCache();
       _youtubeSaveStates[lockKey] = YouTubeSaveState.ready;
+      if (songIdFallback != null) {
+        _removedLibrarySongIds.add(songIdFallback);
+      }
       if (key != null && key.isNotEmpty) {
         _youtubeSavedOverrides[key] = false;
         _libraryProvider?.updateYouTubeSavedState(key, false);
@@ -3440,7 +3459,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     try {
       final nextUrl = nextSong.isLocal == true && nextSong.path != null
           ? Uri.file(nextSong.path!).toString()
-          : await _subsonicService.resolveStreamUrlAsync(nextSong);
+          : (nextSong.isYouTube
+              ? await _resolvePlayableUrl(nextSong)
+              : await _subsonicService.resolveStreamUrlAsync(nextSong));
       final mimeType = nextSong.contentType ??
           UpnpService.mimeTypeFromSuffix(nextSong.suffix);
       await _upnpService.setNextUri(

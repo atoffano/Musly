@@ -466,8 +466,17 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       title: 'Remove Song',
                       iconColor: Colors.red,
                       onTap: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final playerProvider =
+                            Provider.of<PlayerProvider>(context, listen: false);
+                        final libraryProvider =
+                            Provider.of<LibraryProvider>(context, listen: false);
                         Navigator.pop(context);
-                        await _removeSong(context);
+                        await _removeSong(
+                          messenger,
+                          playerProvider,
+                          libraryProvider,
+                        );
                       },
                     ),
                     const SizedBox(height: 16),
@@ -515,19 +524,17 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     }
   }
 
-  Future<void> _removeSong(BuildContext context) async {
-    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
-    final libraryProvider =
-        Provider.of<LibraryProvider>(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-
+  Future<void> _removeSong(
+    ScaffoldMessengerState messenger,
+    PlayerProvider playerProvider,
+    LibraryProvider libraryProvider,
+  ) async {
     try {
       if (_canToggleLibrarySaved(widget.song)) {
         await playerProvider.removeYouTubeSaved(widget.song);
       } else {
         await libraryProvider.deleteSong(widget.song.id);
       }
-      if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Song removed from library'),
@@ -535,7 +542,6 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
         ),
       );
     } catch (e) {
-      if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(
           content: Text('Failed to remove song: $e'),

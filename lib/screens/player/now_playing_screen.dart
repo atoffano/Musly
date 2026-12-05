@@ -626,28 +626,131 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
               provider.toggleFavorite();
             },
           ),
-          IconButton(
-            tooltip: 'Add to playlist',
-            icon: Icon(
-              Icons.add_circle_outline_rounded,
-              color: Colors.white70,
-              size: isLandscape ? 22 : 24,
-            ),
-            onPressed: () {
-              if (currentSong == null) return;
-              showModalBottomSheet(
-                context: context,
-                backgroundColor: Colors.transparent,
-                isScrollControlled: true,
-                useRootNavigator: true,
-                builder: (context) => AddToMenu(
-                  song: currentSong,
-                  coverProvider: _currentImageProvider ?? widget.image,
-                ),
-              );
-            },
+          _buildLibraryActionButton(
+            context,
+            provider,
+            currentSong,
+            isLandscape: isLandscape,
           ),
         ],
+      ),
+    );
+  }
+
+  bool _isYouTubeSong(Song song) {
+    return song.isYouTube ||
+        (song.sourceId != null && song.sourceId!.isNotEmpty) ||
+        song.id.startsWith('yt:');
+  }
+
+  Widget _buildLibraryActionButton(
+    BuildContext context,
+    PlayerProvider provider,
+    Song? currentSong, {
+    required bool isLandscape,
+  }) {
+    final iconSize = isLandscape ? 22.0 : 24.0;
+    final inLibrary = currentSong != null && provider.isInLibrary(currentSong);
+    final isBusy =
+        currentSong != null && provider.isYouTubeSaveBusy(currentSong);
+    final isYouTube = currentSong != null && _isYouTubeSong(currentSong);
+
+    return IconButton(
+      tooltip: inLibrary
+          ? 'Remove from library'
+          : (isYouTube ? 'Add to library' : 'Add to playlist'),
+      icon: isBusy
+          ? SizedBox(
+              width: iconSize - 2,
+              height: iconSize - 2,
+              child: const CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Icon(
+              inLibrary
+                  ? Icons.check_circle_rounded
+                  : Icons.add_circle_outline_rounded,
+              color: inLibrary ? const Color(0xFF1DB954) : Colors.white70,
+              size: iconSize,
+            ),
+      onPressed: (currentSong == null || isBusy)
+          ? null
+          : () => _onLibraryActionPressed(
+                context,
+                provider,
+                currentSong,
+                inLibrary: inLibrary,
+                isYouTube: isYouTube,
+              ),
+    );
+  }
+
+  Future<void> _onLibraryActionPressed(
+    BuildContext context,
+    PlayerProvider provider,
+    Song song, {
+    required bool inLibrary,
+    required bool isYouTube,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (inLibrary) {
+      try {
+        await provider.removeYouTubeSaved(song);
+        if (!context.mounted) return;
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Removed from library'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      } catch (e) {
+        if (!context.mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Failed to remove from library: $e'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (isYouTube) {
+      try {
+        await provider.toggleYouTubeSaved(song);
+        if (!context.mounted) return;
+        final nowSaved = provider.isYouTubeSaved(song);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              nowSaved ? 'Saving to library started' : 'Removed from library',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      } catch (e) {
+        if (!context.mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Save action failed: $e'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (context) => AddToMenu(
+        song: song,
+        coverProvider: _currentImageProvider ?? widget.image,
       ),
     );
   }

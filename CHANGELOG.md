@@ -5,6 +5,14 @@ All notable changes to Musly will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - fork (music-pipeline)
+
+- 2026-12-05: Library → "All Songs" now opens sorted by most recently added first (sort menu still available).
+- 2026-12-05: Library → pinned "All Albums" entry added right after "All Songs" (new `AlbumCollectionScreen.all` / `AllAlbumsScreen`, newest first).
+- 2026-12-05: Search → the Songs section lists every result (library + YouTube Music) instead of only the first 5 (All) / 20 (Songs).
+- 2026-12-05: Home → horizontal rows (Jump back in, mixes, Your Playlists, favorite playlist rows, Artists You Love) use flat cards matching "Featured Playlists": no card background, 130/160px artwork with 10px radius and soft shadow. Adds `MediaCard.flat` and `HorizontalScrollSection.listHeight`.
+- 2026-12-05: Fullscreen player → the `+` button now shows a green checkmark when the track is in the library (Navidrome or saved YouTube); tapping it deletes the track via the bridge `/api/delete` endpoint (tapping `+` on an unsaved YouTube track starts `/api/save`).
+
 ## [2.0.3] - 2026-10-18
 
 ### Added

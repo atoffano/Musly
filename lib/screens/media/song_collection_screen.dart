@@ -76,6 +76,10 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
   @override
   void initState() {
     super.initState();
+    // Fork: "All Songs" opens newest-first (most recently added on top).
+    if (widget.type == SongCollectionType.allSongs) {
+      _currentSort = SongSortOption.recentlyAdded;
+    }
     if (widget.initialSongs != null) {
       _songs = widget.initialSongs!;
       _filteredSongs = List.from(_songs);

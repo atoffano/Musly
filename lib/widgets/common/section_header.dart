@@ -10,6 +10,10 @@ class HorizontalScrollSection extends StatelessWidget {
   final EdgeInsets padding;
   final double? cardSize;
 
+  /// Optional explicit height of the horizontal list (defaults to
+  /// `cardSize + 84`, sized for the padded [MediaCard]).
+  final double? listHeight;
+
   const HorizontalScrollSection({
     super.key,
     required this.title,
@@ -19,12 +23,13 @@ class HorizontalScrollSection extends StatelessWidget {
     this.itemSpacing = 16,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
     this.cardSize,
+    this.listHeight,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final listHeight = (cardSize ?? 150) + 84;
+    final listHeight = this.listHeight ?? (cardSize ?? 150) + 84;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

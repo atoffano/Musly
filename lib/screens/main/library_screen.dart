@@ -48,6 +48,7 @@ enum _LibraryItemType {
   likedSongs,
   downloadedSongs,
   allSongs,
+  allAlbums,
   radioStations,
   likedAlbums,
   playlist,
@@ -177,9 +178,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Navigator.pop(ctx);
                 // Fork: playlist import goes through the music-pipeline bridge
                 // (upstream's client-side Web Stream importer is not used).
-                final bridgeUrl = Provider.of<AuthProvider>(context, listen: false)
-                    .config
-                    ?.bridgeUrl;
+                final bridgeUrl =
+                    Provider.of<SubsonicService>(context, listen: false)
+                            .bridgeUrl ??
+                        Provider.of<AuthProvider>(context, listen: false)
+                            .config
+                            ?.bridgeUrl;
                 _navigate(context, SpotifyMigrationScreen(bridgeUrl: bridgeUrl));
               },
             ),
@@ -349,6 +353,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
           subtitle:
               '${libraryProvider.cachedAllSongs.length} ${l10n?.songs.toLowerCase() ?? 'songs'}',
           onTap: () => _navigate(context, const AllSongsScreen()),
+        ),
+      );
+      items.add(
+        _LibraryItem(
+          type: _LibraryItemType.allAlbums,
+          title: l10n?.allAlbums ?? 'All Albums',
+          subtitle:
+              '${libraryProvider.cachedAllAlbums.length} ${l10n?.albums.toLowerCase() ?? 'albums'}',
+          onTap: () => _navigate(context, const AllAlbumsScreen()),
         ),
       );
     }
@@ -936,6 +949,35 @@ class _LibraryScreenState extends State<LibraryScreen> {
           onTap: item.onTap,
         );
 
+      case _LibraryItemType.allAlbums:
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          leading: Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: const Color(0xFF5856D6).withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Icon(
+              CupertinoIcons.square_stack_fill,
+              color: Color(0xFF5856D6),
+              size: 24,
+            ),
+          ),
+          title: Text(
+            item.title,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            item.subtitle,
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
+          ),
+          onTap: item.onTap,
+        );
+
       case _LibraryItemType.radioStations:
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(vertical: 4),
@@ -1176,6 +1218,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Center(
               child: Icon(CupertinoIcons.music_note_list,
                   color: Theme.of(context).colorScheme.primary, size: 36),
+            ),
+          ),
+          onTap: item.onTap,
+        );
+
+      case _LibraryItemType.allAlbums:
+        return _buildGridItemCard(
+          title: item.title,
+          subtitle: item.subtitle,
+          customArtwork: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF5856D6).withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Center(
+              child: Icon(CupertinoIcons.square_stack_fill,
+                  color: Color(0xFF5856D6), size: 36),
             ),
           ),
           onTap: item.onTap,
