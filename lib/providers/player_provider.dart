@@ -466,10 +466,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     if (_resolvedArtworkUrl != null && _currentSong?.id == song.id) {
       return _resolvedArtworkUrl;
     }
-    final sourceId = song.sourceId ??
-        (song.id.startsWith('yt:') ? song.id.substring(3) : null);
-    if (sourceId != null && sourceId.isNotEmpty) {
-      return 'https://i.ytimg.com/vi/$sourceId/hqdefault.jpg';
+    if (song.isYouTube || song.id.startsWith('yt:')) {
+      final sourceId = song.sourceId ??
+          (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+      if (sourceId != null && sourceId.isNotEmpty) {
+        return 'https://i.ytimg.com/vi/$sourceId/hqdefault.jpg';
+      }
     }
     if (song.coverArt != null && song.coverArt!.isNotEmpty) {
       if (song.coverArt!.startsWith('/') ||
@@ -493,10 +495,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       return _subsonicService.getCoverArtUrl(coverArt, size: size);
     }
 
-    final sourceId = song.sourceId ??
-        (song.id.startsWith('yt:') ? song.id.substring(3) : null);
-    if (sourceId != null && sourceId.isNotEmpty) {
-      return 'https://i.ytimg.com/vi/$sourceId/hqdefault.jpg';
+    if (song.isYouTube || song.id.startsWith('yt:')) {
+      final sourceId = song.sourceId ??
+          (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+      if (sourceId != null && sourceId.isNotEmpty) {
+        return 'https://i.ytimg.com/vi/$sourceId/hqdefault.jpg';
+      }
     }
 
     if (!song.isLocal && song.id.isNotEmpty) {
@@ -822,6 +826,24 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
   }
 
+  void markSongRemovedFromLibrary(Song song) {
+    final songIdFallback = song.id.isNotEmpty &&
+            !song.id.startsWith('yt:') &&
+            !song.id.startsWith('slsk:')
+        ? song.id
+        : null;
+    if (songIdFallback != null) {
+      _removedLibrarySongIds.add(songIdFallback);
+    }
+    final key = _youtubeKey(song);
+    if (key != null && key.isNotEmpty) {
+      _youtubeSavedOverrides[key] = false;
+      _libraryProvider?.updateYouTubeSavedState(key, false);
+    }
+    _syncCurrentSongYoutubeState(song, false);
+    notifyListeners();
+  }
+
   Future<void> removeYouTubeSaved(Song song) async {
     final bridgeUrl = _bridgeBaseUrl();
     if (bridgeUrl == null) {
@@ -829,9 +851,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     }
 
     final key = _youtubeKey(song);
-    final deleteKey = key ?? '';
-    final songIdFallback =
-        song.id.isNotEmpty && !song.id.startsWith('yt:') ? song.id : null;
+    final deleteKey = (key != null &&
+            key.isNotEmpty &&
+            song.isSoulseek &&
+            !key.startsWith('soulseek:'))
+        ? 'soulseek:$key'
+        : (key ?? '');
+    final songIdFallback = song.id.isNotEmpty &&
+            !song.id.startsWith('yt:') &&
+            !song.id.startsWith('slsk:')
+        ? song.id
+        : null;
 
     if ((deleteKey.isEmpty) && (songIdFallback == null || songIdFallback.isEmpty)) {
       throw Exception('Missing source id for remove action');
@@ -865,11 +895,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         throw Exception('Song is not currently saved in the bridge state');
       }
 
-      await _libraryProvider?.refreshAllSongsCache();
-      _youtubeSaveStates[lockKey] = YouTubeSaveState.ready;
       if (songIdFallback != null) {
         _removedLibrarySongIds.add(songIdFallback);
+        await _libraryProvider?.removeSongLocally(songIdFallback);
       }
+      _youtubeSaveStates[lockKey] = YouTubeSaveState.ready;
       if (key != null && key.isNotEmpty) {
         _youtubeSavedOverrides[key] = false;
         _libraryProvider?.updateYouTubeSavedState(key, false);

@@ -622,9 +622,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   }
 
   bool _isYouTubeSong(Song song) {
-    return song.isYouTube ||
+    return song.isBridgeTrack ||
         (song.sourceId != null && song.sourceId!.isNotEmpty) ||
-        song.id.startsWith('yt:');
+        song.id.startsWith('yt:') ||
+        song.id.startsWith('slsk:');
   }
 
   Widget _buildLibraryActionButton(
@@ -681,6 +682,28 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     final messenger = ScaffoldMessenger.of(context);
 
     if (inLibrary) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Remove from library?'),
+          content: Text(
+            'Permanently delete "${song.title}" from your library?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Remove'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+
       try {
         await provider.removeYouTubeSaved(song);
         if (!context.mounted) return;

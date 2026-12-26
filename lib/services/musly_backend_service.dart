@@ -186,6 +186,7 @@ class MuslyBackendService {
     String baseUrl,
     String query, {
     String source = 'auto',
+    CancelToken? cancelToken,
   }) async {
     final response = await _dio.get(
       '$baseUrl/api/search',
@@ -193,6 +194,8 @@ class MuslyBackendService {
         'query': query,
         if (source.isNotEmpty) 'source': source,
       },
+      cancelToken: cancelToken,
+      options: Options(receiveTimeout: const Duration(seconds: 12)),
     );
     final payload = _toMap(response.data);
     final songsJson = (payload['songs'] as List?) ?? const [];
@@ -389,11 +392,30 @@ class MuslyBackendService {
   Future<List<MoodSection>> getMoodCategories(String baseUrl) async {
     final response = await _dio.get('$baseUrl/api/moods');
     final payload = _toMap(response.data);
-    final sectionsJson = (payload['sections'] as List?) ?? const [];
-    return sectionsJson
-        .whereType<Map>()
-        .map((raw) => MoodSection.fromJson(_toMap(raw)))
-        .toList();
+    final rawSections = payload['sections'];
+    if (rawSections is List) {
+      return rawSections
+          .whereType<Map>()
+          .map((raw) => MoodSection.fromJson(_toMap(raw)))
+          .toList();
+    }
+    if (rawSections is Map) {
+      final sections = <MoodSection>[];
+      rawSections.forEach((key, value) {
+        if (value is List) {
+          final categories = value
+              .whereType<Map>()
+              .map((c) => MoodCategory.fromJson(_toMap(c)))
+              .where((c) => c.params.isNotEmpty)
+              .toList();
+          if (categories.isNotEmpty) {
+            sections.add(MoodSection(name: key.toString(), categories: categories));
+          }
+        }
+      });
+      return sections;
+    }
+    return const [];
   }
 
   Future<List<MoodPlaylist>> getMoodPlaylists(
@@ -637,19 +659,24 @@ class MoodPlaylist {
   });
 
   factory MoodPlaylist.fromJson(Map<dynamic, dynamic> json) {
-    String? thumb;
-    final thumbs = json['thumbnails'] as List?;
-    if (thumbs != null && thumbs.isNotEmpty) {
-      final last = thumbs.last;
-      if (last is Map) {
-        thumb = last['url']?.toString();
+    final explicitThumb = json['thumbnailUrl']?.toString();
+    String? thumb = (explicitThumb != null && explicitThumb.isNotEmpty)
+        ? explicitThumb
+        : null;
+    if (thumb == null) {
+      final thumbs = json['thumbnails'] as List?;
+      if (thumbs != null && thumbs.isNotEmpty) {
+        final last = thumbs.last;
+        if (last is Map) {
+          thumb = last['url']?.toString();
+        }
       }
     }
     return MoodPlaylist(
       playlistId: json['playlistId']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString(),
-      thumbnailUrl: thumb ?? json['thumbnailUrl']?.toString(),
+      thumbnailUrl: thumb,
       provider: json['provider']?.toString(),
     );
   }

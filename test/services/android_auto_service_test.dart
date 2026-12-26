@@ -48,9 +48,9 @@ void main() {
 
       final items = await service.getChildren(AudioService.browsableRootId);
       
-      expect(items.length, 9); // Recent, Favorites, Albums, Artists, Playlists, Genres, Radio, Downloads, Shuffle
+      expect(items.length, 8); // Recent, Albums, Artists, Playlists, Genres, Radio, Downloads, Shuffle
       expect(items.map((e) => e.id), containsAll([
-        'AUTO_RECENT', 'AUTO_FAVORITES', 'AUTO_ALBUMS', 'AUTO_ARTISTS',
+        'AUTO_RECENT', 'AUTO_ALBUMS', 'AUTO_ARTISTS',
         'AUTO_PLAYLISTS', 'AUTO_GENRES', 'AUTO_RADIO', 'AUTO_DOWNLOADS', 'AUTO_SHUFFLE'
       ]));
     });
@@ -62,7 +62,7 @@ void main() {
 
       final items = await service.getChildren(AudioService.browsableRootId);
       
-      expect(items.length, 11);
+      expect(items.length, 10);
       expect(items.map((e) => e.id), contains(AudioService.recentRootId)); // Now Playing
       expect(items.map((e) => e.id), contains('AUTO_QUEUE'));
     });

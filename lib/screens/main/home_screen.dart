@@ -54,19 +54,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return Provider.of<SubsonicService>(context, listen: false).bridgeUrl ?? '';
   }
 
-  Future<void> _loadRecommendations() async {
+  Future<void> _loadRecommendations({bool force = false}) async {
     try {
       final bridgeUrl = _resolveBridgeUrl();
       if (bridgeUrl.isNotEmpty) {
         final recProvider =
             Provider.of<RecommendationsProvider>(context, listen: false);
-        if (!recProvider.initialized) {
+        if (force || !recProvider.initialized) {
           recProvider.loadMoodCategories(bridgeUrl);
         }
-        if (!recProvider.featuredInitialized) {
+        if (force || !recProvider.featuredInitialized) {
           recProvider.loadFeaturedPlaylists(bridgeUrl);
         }
-        if (!recProvider.listenBrainzInitialized) {
+        if (force || !recProvider.listenBrainzInitialized) {
           recProvider.loadListenBrainzPlaylists(bridgeUrl);
         }
       }
@@ -133,7 +133,10 @@ class _HomeScreenState extends State<HomeScreen> {
         onRefresh: () async {
           final libraryProvider =
               Provider.of<LibraryProvider>(context, listen: false);
-          await libraryProvider.refresh();
+          await Future.wait([
+            libraryProvider.refresh(),
+            _loadRecommendations(force: true),
+          ]);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(

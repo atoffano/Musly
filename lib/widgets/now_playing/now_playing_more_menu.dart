@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/player_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../modals/song_options_modal.dart';
 
 class NowPlayingMoreMenu extends StatelessWidget {
   const NowPlayingMoreMenu({super.key});
@@ -55,6 +56,20 @@ class NowPlayingMoreMenu extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
+              if (provider.currentSong != null) ...[
+                ListTile(
+                  leading: const Icon(Icons.music_note_outlined),
+                  title: const Text('Song options'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    final song = provider.currentSong!;
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    SongOptionsModal.show(navigator.context, song);
+                  },
+                ),
+                const Divider(indent: 56),
+              ],
               ListTile(
                 leading: const Icon(Icons.timer_outlined),
                 title: Text(AppLocalizations.of(context)!.sleepTimer),

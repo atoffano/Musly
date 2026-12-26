@@ -442,24 +442,27 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                     ),
                     _buildRatingTile(context),
                     _buildDownloadTile(context),
-                    _OptionTile(
-                      icon: CupertinoIcons.trash,
-                      title: 'Remove Song',
-                      iconColor: Colors.red,
-                      onTap: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final playerProvider =
-                            Provider.of<PlayerProvider>(context, listen: false);
-                        final libraryProvider =
-                            Provider.of<LibraryProvider>(context, listen: false);
-                        Navigator.pop(context);
-                        await _removeSong(
-                          messenger,
-                          playerProvider,
-                          libraryProvider,
-                        );
-                      },
-                    ),
+                    if (!_canToggleLibrarySaved(widget.song) ||
+                        Provider.of<PlayerProvider>(context, listen: false)
+                            .isInLibrary(widget.song))
+                      _OptionTile(
+                        icon: CupertinoIcons.trash,
+                        title: 'Remove Song',
+                        iconColor: Colors.red,
+                        onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final playerProvider =
+                              Provider.of<PlayerProvider>(context, listen: false);
+                          final libraryProvider =
+                              Provider.of<LibraryProvider>(context, listen: false);
+                          Navigator.pop(context);
+                          await _removeSong(
+                            messenger,
+                            playerProvider,
+                            libraryProvider,
+                          );
+                        },
+                      ),
                     const SizedBox(height: 16),
                   ],
                 ),
@@ -473,9 +476,10 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
   }
 
   bool _canToggleLibrarySaved(Song song) {
-    return song.isYouTube ||
+    return song.isBridgeTrack ||
         (song.sourceId != null && song.sourceId!.isNotEmpty) ||
-        song.id.startsWith('yt:');
+        song.id.startsWith('yt:') ||
+        song.id.startsWith('slsk:');
   }
 
   Future<void> _toggleYouTubeSaved(BuildContext context) async {
@@ -515,6 +519,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
         await playerProvider.removeYouTubeSaved(widget.song);
       } else {
         await libraryProvider.deleteSong(widget.song.id);
+        playerProvider.markSongRemovedFromLibrary(widget.song);
       }
       messenger.showSnackBar(
         const SnackBar(

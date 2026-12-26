@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -40,6 +41,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
   bool _isLoading = false;
   bool _isBackgroundSyncing = false;
   Future<void>? _syncFuture;
+  CancelToken? _activeSearchCancelToken;
   bool _isInitialized = false;
   String? _error;
 
@@ -850,42 +852,55 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
 
   @override
   Future<SearchResult> search(String query) async {
-    if (_localOnlyMode) {
+    if (_localOnlyMode || _serverOfflineMode) {
       return _searchLocal(query);
     }
 
-    final subsonicResult = await _subsonicService.search(query);
+    _activeSearchCancelToken?.cancel('superseded by newer search');
+    final cancelToken = CancelToken();
+    _activeSearchCancelToken = cancelToken;
+
     final bridgeUrl = _bridgeBaseUrl();
-    if (bridgeUrl == null) {
+    final subsonicFuture = _subsonicService.search(query);
+    Future<SearchResult>? bridgeFuture;
+    if (bridgeUrl != null && bridgeUrl.isNotEmpty) {
+      bridgeFuture = _muslyBackendService
+          .searchSongs(bridgeUrl, query, cancelToken: cancelToken)
+          .catchError((Object e) {
+        if (e is DioException && e.type == DioExceptionType.cancel) {
+          return SearchResult(artists: const [], albums: const [], songs: const []);
+        }
+        debugPrint('Bridge search failed: $e');
+        return SearchResult(artists: const [], albums: const [], songs: const []);
+      });
+    }
+
+    final subsonicResult = await subsonicFuture;
+    if (bridgeFuture == null) {
       return subsonicResult;
     }
 
-    try {
-      final ytResult = await _muslyBackendService.searchSongs(bridgeUrl, query);
-      final mergedSongs = <Song>[];
-      final seen = <String>{};
+    final bridgeResult = await bridgeFuture;
+    final mergedSongs = <Song>[];
+    final seen = <String>{};
 
-      for (final song in subsonicResult.songs) {
-        if (seen.add(song.id)) {
-          mergedSongs.add(song);
-        }
+    for (final song in subsonicResult.songs) {
+      if (seen.add(song.id)) {
+        mergedSongs.add(song);
       }
-
-      for (final song in ytResult.songs) {
-        if (seen.add(song.id)) {
-          mergedSongs.add(song);
-        }
-      }
-
-      return SearchResult(
-        artists: subsonicResult.artists,
-        albums: subsonicResult.albums,
-        songs: mergedSongs,
-      );
-    } catch (e) {
-      debugPrint('YouTube bridge search failed: $e');
-      return subsonicResult;
     }
+
+    for (final song in bridgeResult.songs) {
+      if (seen.add(song.id)) {
+        mergedSongs.add(song);
+      }
+    }
+
+    return SearchResult(
+      artists: subsonicResult.artists,
+      albums: subsonicResult.albums,
+      songs: mergedSongs,
+    );
   }
 
   Future<void> cacheSongLocally(Song song) async {
@@ -1104,20 +1119,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     return result.deleted;
   }
 
-  Future<void> deleteSong(String songId) async {
-    final bridgeUrl = _bridgeBaseUrl();
-    if (bridgeUrl != null && bridgeUrl.isNotEmpty) {
-      final removed = await _muslyBackendService.deleteSong(
-        bridgeUrl,
-        '',
-        songId: songId,
-      );
-      if (!removed) {
-        throw Exception('Song is not currently saved in the bridge state');
-      }
-    } else {
-      await _subsonicService.deleteSong(songId);
-    }
+  Future<void> removeSongLocally(String songId) async {
     _cachedAllSongs = _cachedAllSongs.where((s) => s.id != songId).toList();
     _randomSongs = _randomSongs.where((s) => s.id != songId).toList();
     await _db.deleteSong(songId);
@@ -1125,9 +1127,27 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     notifyListeners();
   }
 
+  Future<void> deleteSong(String songId) async {
+    final bridgeUrl = _bridgeBaseUrl();
+    if (bridgeUrl == null || bridgeUrl.isEmpty) {
+      throw Exception('Bridge URL unavailable for delete action');
+    }
+    final removed = await _muslyBackendService.deleteSong(
+      bridgeUrl,
+      '',
+      songId: songId,
+    );
+    if (!removed) {
+      throw Exception('Song is not currently saved in the bridge state');
+    }
+    await removeSongLocally(songId);
+  }
+
   String? _youtubeKeyFromSong(Song song) {
-    final sourceId =
-        song.sourceId ?? (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+    final sourceId = song.sourceId ??
+        (song.id.startsWith('yt:')
+            ? song.id.substring(3)
+            : (song.id.startsWith('slsk:') ? song.id.substring(5) : null));
     if (sourceId == null || sourceId.isEmpty) {
       return null;
     }
@@ -1152,7 +1172,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
     }
 
     Song patch(Song song) {
-      final songSourceId = song.sourceId ?? (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+      final songSourceId = _youtubeKeyFromSong(song);
       if (songSourceId != sourceId) {
         return song;
       }
@@ -1202,6 +1222,7 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
 
   @override
   void dispose() {
+    _activeSearchCancelToken?.cancel('provider disposed');
     _localMusicService?.removeListener(_onLocalMusicServiceChanged);
     super.dispose();
   }

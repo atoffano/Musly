@@ -197,4 +197,26 @@ class RecommendationsProvider extends ChangeNotifier {
     _songsError = null;
     notifyListeners();
   }
+
+  void reset() {
+    _sections = [];
+    _loading = false;
+    _error = null;
+    _initialized = false;
+    _featuredPlaylists = [];
+    _loadingFeatured = false;
+    _featuredError = null;
+    _featuredInitialized = false;
+    _listenBrainzPlaylists = [];
+    _loadingListenBrainz = false;
+    _listenBrainzError = null;
+    _listenBrainzInitialized = false;
+    _moodPlaylists = [];
+    _loadingPlaylists = false;
+    _playlistsError = null;
+    _playlistSongs = [];
+    _loadingSongs = false;
+    _songsError = null;
+    notifyListeners();
+  }
 }

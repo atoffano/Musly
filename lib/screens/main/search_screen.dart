@@ -34,6 +34,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final _focusNode = FocusNode();
   SearchResult? _searchResult;
   bool _isSearching = false;
+  String? _searchError;
   String _selectedFilter = 'All';
   Timer? _debounceTimer;
   final List<String> _recentQueries = [];
@@ -70,8 +71,13 @@ class _SearchScreenState extends State<SearchScreen> {
     if (value.trim().isEmpty) {
       setState(() {
         _searchResult = null;
+        _searchError = null;
         _isSearching = false;
       });
+      return;
+    }
+
+    if (!PlayerUiSettingsService().liveSearchNotifier.value) {
       return;
     }
 
@@ -85,6 +91,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     setState(() {
       _isSearching = true;
+      _searchError = null;
     });
 
     try {
@@ -95,6 +102,7 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted && _searchController.text.trim() == query) {
         setState(() {
           _searchResult = result;
+          _searchError = null;
           _isSearching = false;
           if (!_recentQueries.contains(query)) {
             _recentQueries.insert(0, query);
@@ -103,16 +111,21 @@ class _SearchScreenState extends State<SearchScreen> {
         });
       }
     } catch (e) {
-      if (mounted) {
-        setState(() => _isSearching = false);
+      if (mounted && _searchController.text.trim() == query) {
+        setState(() {
+          _isSearching = false;
+          _searchError = 'Search failed. Check your connection and try again.';
+        });
       }
     }
   }
 
   void _clearSearch() {
+    _debounceTimer?.cancel();
     _searchController.clear();
     setState(() {
       _searchResult = null;
+      _searchError = null;
       _isSearching = false;
     });
   }
@@ -184,6 +197,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     },
                     onChanged: _onSearchChanged,
                     onSubmitted: (v) {
+                      _debounceTimer?.cancel();
                       _performSearch(v.trim());
                       _focusNode.unfocus();
                     },
@@ -247,9 +261,35 @@ class _SearchScreenState extends State<SearchScreen> {
           SliverToBoxAdapter(
             child: _isSearching
                 ? _buildSearchingState()
-                : hasResults
-                    ? _buildSearchResults(hPad, isDark)
-                    : _buildBrowseAllSection(hPad, isDark),
+                : _searchError != null && query.isNotEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 64),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              const Icon(Icons.wifi_off_rounded,
+                                  size: 48, color: Colors.grey),
+                              const SizedBox(height: 12),
+                              Text(
+                                _searchError!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: () => _performSearch(query),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : hasResults
+                        ? _buildSearchResults(hPad, isDark)
+                        : _buildBrowseAllSection(hPad, isDark),
           ),
         ],
       ),
@@ -551,24 +591,30 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_selectedFilter == 'All' || _selectedFilter == 'Songs') ...[
-            if (songs.isNotEmpty ||
-                artists.isNotEmpty ||
-                albums.isNotEmpty) ...[
-              const Text(
-                'Top result',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              if (artists.isNotEmpty &&
-                  (_selectedFilter == 'All' || _selectedFilter == 'Artists'))
-                _buildArtistTopResult(artists.first, subsonicService)
-              else if (songs.isNotEmpty)
-                _buildSongTopResult(songs.first, songs, subsonicService)
-              else if (albums.isNotEmpty)
-                _buildAlbumTopResult(albums.first, subsonicService),
-              const SizedBox(height: 24),
-            ],
+          if (_selectedFilter == 'All' &&
+              (songs.isNotEmpty ||
+                  artists.isNotEmpty ||
+                  albums.isNotEmpty)) ...[
+            const Text(
+              'Top result',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            if (artists.isNotEmpty)
+              _buildArtistTopResult(artists.first, subsonicService)
+            else if (songs.isNotEmpty)
+              _buildSongTopResult(songs.first, songs, subsonicService)
+            else if (albums.isNotEmpty)
+              _buildAlbumTopResult(albums.first, subsonicService),
+            const SizedBox(height: 24),
+          ] else if (_selectedFilter == 'Songs' && songs.isNotEmpty) ...[
+            const Text(
+              'Top result',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            _buildSongTopResult(songs.first, songs, subsonicService),
+            const SizedBox(height: 24),
           ],
           if ((_selectedFilter == 'All' || _selectedFilter == 'Songs') &&
               songs.isNotEmpty) ...[

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../models/song.dart';
 import '../../models/playlist.dart';
+import '../../providers/player_provider.dart';
 import '../../services/subsonic_service.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -95,18 +96,42 @@ class AddToMenu extends StatelessWidget {
               _showPlaylistSelector(context, song);
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.library_add_check_rounded),
-            title: Text(AppLocalizations.of(context)!.addToLibrary),
-            onTap: () {
-              Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                    content:
-                        Text(AppLocalizations.of(context)!.alreadyInLibrary)),
-              );
-            },
-          ),
+          if (Provider.of<PlayerProvider>(context, listen: false)
+              .isInLibrary(song))
+            ListTile(
+              leading: const Icon(Icons.library_add_check_rounded),
+              title: Text(AppLocalizations.of(context)!.alreadyInLibrary),
+              onTap: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content:
+                          Text(AppLocalizations.of(context)!.alreadyInLibrary)),
+                );
+              },
+            )
+          else if (song.isBridgeTrack)
+            ListTile(
+              leading: const Icon(Icons.library_add_rounded),
+              title: Text(AppLocalizations.of(context)!.addToLibrary),
+              onTap: () async {
+                final playerProvider =
+                    Provider.of<PlayerProvider>(context, listen: false);
+                final messenger = ScaffoldMessenger.of(context);
+                Navigator.of(context).pop();
+                try {
+                  await playerProvider.toggleYouTubeSaved(song);
+                  messenger.showSnackBar(
+                    const SnackBar(
+                        content: Text('Saving to library started')),
+                  );
+                } catch (e) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('Save action failed: $e')),
+                  );
+                }
+              },
+            ),
         ],
       ),
     );
