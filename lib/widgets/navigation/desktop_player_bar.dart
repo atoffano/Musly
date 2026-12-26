@@ -277,33 +277,6 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                     ),
                   ),
                 ),
-                Selector<PlayerProvider, bool>(
-                  selector: (_, p) => p.currentSong?.starred == true,
-                  builder: (context, isStarred, _) {
-                    return IconButton(
-                      icon: Icon(
-                        isStarred
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 18,
-                        color: isStarred
-                            ? const Color(0xFFFA243C)
-                            : const Color(0xFF6B7280),
-                      ),
-                      onPressed: () {
-                        Provider.of<PlayerProvider>(context, listen: false)
-                            .toggleFavorite();
-                      },
-                      tooltip: isStarred
-                          ? AppLocalizations.of(context)!.removeFromFavorites
-                          : AppLocalizations.of(context)!.addToFavorites,
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.all(6),
-                      constraints: const BoxConstraints(),
-                      hoverColor: Colors.white.withValues(alpha: 0.1),
-                    );
-                  },
-                ),
                 IconButton(
                   icon: const Icon(
                     Icons.playlist_add_rounded,

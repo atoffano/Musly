@@ -134,7 +134,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.byIcon(Icons.star_outline_rounded), findsNWidgets(5));
-      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
     });
   });
 }

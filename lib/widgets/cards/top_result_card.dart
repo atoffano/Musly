@@ -8,6 +8,7 @@ class TopResultCard extends StatefulWidget {
   final String typeLabel;
   final String? imageUrl;
   final bool isArtist;
+  final Widget? sourceBadge;
   final VoidCallback onTap;
   final VoidCallback onPlayPressed;
 
@@ -18,6 +19,7 @@ class TopResultCard extends StatefulWidget {
     required this.typeLabel,
     this.imageUrl,
     this.isArtist = false,
+    this.sourceBadge,
     required this.onTap,
     required this.onPlayPressed,
   });
@@ -99,6 +101,10 @@ class _TopResultCardState extends State<TopResultCard> {
                           ),
                         ),
                       ),
+                      if (widget.sourceBadge != null) ...[
+                        const SizedBox(width: 6),
+                        widget.sourceBadge!,
+                      ],
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

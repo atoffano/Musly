@@ -241,4 +241,8 @@ class Song {
   }
 
   bool get isYouTube => sourceType == 'youtube' || id.startsWith('yt:');
+
+  bool get isSoulseek => sourceType == 'soulseek' || id.startsWith('slsk:');
+
+  bool get isBridgeTrack => isYouTube || isSoulseek;
 }

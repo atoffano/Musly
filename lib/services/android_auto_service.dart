@@ -314,18 +314,6 @@ class AndroidAutoService {
       ));
     }
 
-    if (!_isWebStream && settings.getShowFavorites()) {
-      items.add(_browsableItem(
-        id: _idFavorites,
-        title: _l10n.androidAutoFavorites,
-        iconUri: _androidResourceUri('ic_auto_favorites'),
-        extras: {
-          _contentStyleBrowsable: _contentStyleList,
-          _contentStylePlayable: _contentStyleList,
-        },
-      ));
-    }
-
     if (settings.getShowAlbums()) {
       items.add(_browsableItem(
         id: _idAlbums,

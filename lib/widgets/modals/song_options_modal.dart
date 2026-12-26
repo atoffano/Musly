@@ -236,7 +236,6 @@ class SongOptionsModal extends StatefulWidget {
 }
 
 class _SongOptionsModalState extends State<SongOptionsModal> {
-  late bool _isStarred;
   bool _isDownloaded = false;
   bool _isDownloading = false;
   double _downloadProgress = 0.0;
@@ -245,7 +244,6 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
   @override
   void initState() {
     super.initState();
-    _isStarred = widget.song.starred ?? false;
     _checkDownloadStatus();
   }
 
@@ -316,23 +314,6 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _OptionTile(
-                      icon: _isStarred
-                          ? CupertinoIcons.heart_fill
-                          : CupertinoIcons.heart,
-                      title: _isStarred
-                          ? 'Remove from Liked Songs'
-                          : 'Add to Liked Songs',
-                      iconColor: _isStarred
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                      onTap: () async {
-                        await _toggleFavorite(context);
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
                     if (_canToggleLibrarySaved(widget.song))
                       Selector<PlayerProvider, ({bool saved, bool busy})>(
                         selector: (_, provider) => (
@@ -793,65 +774,6 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(l10n.failedToSetRating(e)),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _toggleFavorite(BuildContext context) async {
-    final subsonicService = Provider.of<SubsonicService>(
-      context,
-      listen: false,
-    );
-    final libraryProvider = Provider.of<LibraryProvider>(
-      context,
-      listen: false,
-    );
-    final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
-
-    try {
-      if (_isStarred) {
-        await subsonicService.unstar(id: widget.song.id);
-        setState(() {
-          _isStarred = false;
-        });
-        if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(l10n.removedFromLikedSongs),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      } else {
-        await subsonicService.star(id: widget.song.id);
-        try {
-          await OfflineService().autoDownloadIfEnabled(
-              widget.song, subsonicService, libraryProvider);
-        } catch (e) {
-          await OfflineService()
-              .autoDownloadIfEnabled(widget.song, subsonicService, null);
-        }
-        setState(() {
-          _isStarred = true;
-        });
-        if (mounted) {
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(l10n.addedToLikedSongs),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('${l10n.error}: ${e.toString()}'),
             duration: const Duration(seconds: 2),
           ),
         );

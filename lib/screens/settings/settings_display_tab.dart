@@ -32,7 +32,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   final _playerUiSettings = PlayerUiSettingsService();
   bool _showVolumeSlider = true;
   bool _showStarRatings = false;
-  bool _showMiniPlayerHeart = false;
   bool _showMiniPlayerRepeat = false;
   bool _showMiniPlayerShuffle = false;
   bool _showLiveLyricUnderArtwork = false;
@@ -69,7 +68,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     setState(() {
       _showVolumeSlider = _playerUiSettings.getShowVolumeSlider();
       _showStarRatings = _playerUiSettings.getShowStarRatings();
-      _showMiniPlayerHeart = _playerUiSettings.getShowMiniPlayerHeart();
       _showMiniPlayerRepeat = _playerUiSettings.getShowMiniPlayerRepeat();
       _showMiniPlayerShuffle = _playerUiSettings.getShowMiniPlayerShuffle();
       _showLiveLyricUnderArtwork =
@@ -127,8 +125,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             ],
             const SettingsDivider(),
             _buildLiveLyricUnderArtworkToggle(),
-            const SettingsDivider(),
-            _buildMiniPlayerHeartToggle(),
             const SettingsDivider(),
             _buildMiniPlayerRepeatToggle(),
             const SettingsDivider(),
@@ -302,20 +298,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       onChanged: (value) async {
           setState(() => _showStarRatings = value);
           await _playerUiSettings.setShowStarRatings(value);
-        },
-    );
-  }
-
-  Widget _buildMiniPlayerHeartToggle() {
-    return SettingsSwitchTile(
-      gradientColors: const [Color(0xFFFF2D55), Color(0xFFFF6B6B)],
-      icon: CupertinoIcons.heart_fill,
-      title: AppLocalizations.of(context)!.showMiniPlayerHeart,
-      subtitle: AppLocalizations.of(context)!.showMiniPlayerHeartSubtitle,
-      value: _showMiniPlayerHeart,
-      onChanged: (value) async {
-          setState(() => _showMiniPlayerHeart = value);
-          await _playerUiSettings.setShowMiniPlayerHeart(value);
         },
     );
   }

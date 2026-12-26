@@ -22,7 +22,6 @@ class _SettingsAndroidAutoTabState extends State<SettingsAndroidAutoTab> {
   final _storage = StorageService();
 
   bool _showRecent = true;
-  bool _showFavorites = true;
   bool _showAlbums = true;
   bool _showArtists = true;
   bool _showPlaylists = true;
@@ -45,7 +44,6 @@ class _SettingsAndroidAutoTabState extends State<SettingsAndroidAutoTab> {
     if (mounted) {
       setState(() {
         _showRecent = _settings.getShowRecent();
-        _showFavorites = _settings.getShowFavorites();
         _showAlbums = _settings.getShowAlbums();
         _showArtists = _settings.getShowArtists();
         _showPlaylists = _settings.getShowPlaylists();
@@ -130,17 +128,6 @@ class _SettingsAndroidAutoTabState extends State<SettingsAndroidAutoTab> {
               onChanged: (val) async {
                 await _settings.setShowRecent(val);
                 setState(() => _showRecent = val);
-              },
-            ),
-            const SettingsDivider(),
-            SettingsSwitchTile(
-              title: l10n.androidAutoShowFavorites,
-              icon: CupertinoIcons.heart_fill,
-              gradientColors: const [Color(0xFFFF2D55), Color(0xFFFF375F)],
-              value: _showFavorites,
-              onChanged: (val) async {
-                await _settings.setShowFavorites(val);
-                setState(() => _showFavorites = val);
               },
             ),
             const SettingsDivider(),

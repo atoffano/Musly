@@ -786,6 +786,7 @@ class _PlaylistSongsScreenState extends State<PlaylistSongsScreen> {
                     index: songIndex,
                     showArtist: true,
                     showAlbum: true,
+                    showSourceBadge: true,
                   );
                 },
                 childCount: _songs.length + 2,

@@ -123,6 +123,24 @@ void main() {
     test('should detect YouTube source from id prefix', () {
       final song = Song(id: 'yt:dQw4w9WgXcQ', title: 'Test Song');
       expect(song.isYouTube, true);
+      expect(song.isSoulseek, false);
+      expect(song.isBridgeTrack, true);
+    });
+
+    test('should detect Soulseek source from sourceType or id prefix', () {
+      final byPrefix = Song(id: 'slsk:abc123def456', title: 'Rare Track');
+      expect(byPrefix.isSoulseek, true);
+      expect(byPrefix.isYouTube, false);
+      expect(byPrefix.isBridgeTrack, true);
+
+      final byType = Song(
+        id: 'nav-1',
+        title: 'Saved Soulseek Track',
+        sourceType: 'soulseek',
+        sourceId: 'abc123def456',
+      );
+      expect(byType.isSoulseek, true);
+      expect(byType.isBridgeTrack, true);
     });
   });
 }

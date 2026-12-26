@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 2026-12-05: Search → the Songs section lists every result (library + YouTube Music) instead of only the first 5 (All) / 20 (Songs).
 - 2026-12-05: Home → horizontal rows (Jump back in, mixes, Your Playlists, favorite playlist rows, Artists You Love) use flat cards matching "Featured Playlists": no card background, 130/160px artwork with 10px radius and soft shadow. Adds `MediaCard.flat` and `HorizontalScrollSection.listHeight`.
 - 2026-12-05: Fullscreen player → the `+` button now shows a green checkmark when the track is in the library (Navidrome or saved YouTube); tapping it deletes the track via the bridge `/api/delete` endpoint (tapping `+` on an unsaved YouTube track starts `/api/save`).
+- 2026-12-05: Removed Liked Songs UI across the app (heart buttons in fullscreen player, mini player, desktop player bar, song options modal, and AddToMenu; Liked Songs entries in Library, Home, Search, Desktop sidebar, and Android Auto; Mini Player Heart, Auto Download Favorites, and Android Auto Favorites settings; deleted `FavoritesScreen`).
+- 2026-12-05: Scrobbling → tracks played on repeat (`RepeatMode.one` / single-track `RepeatMode.all`) now reset scrobble state on loop wrap-around so every repeated play scrobbles again; prevented duplicate end-of-track scrobble when already scrobbled at 50%.
 
 ## [2.0.3] - 2026-10-18
 

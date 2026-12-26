@@ -93,7 +93,7 @@ void main() {
       expect(find.text('Test Song Title'), findsOneWidget);
       expect(find.text('Test Artist'), findsOneWidget);
 
-      expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
       expect(find.byIcon(Icons.playlist_add_rounded), findsOneWidget);
       expect(find.byIcon(Icons.more_horiz), findsOneWidget);
 

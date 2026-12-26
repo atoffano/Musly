@@ -704,7 +704,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   /// through the music-pipeline bridge (YouTube source) or a regular track
   /// served by the library server. Local device files never count.
   bool isInLibrary(Song song) {
-    if (_youtubeKey(song) != null || song.isYouTube) {
+    if (_youtubeKey(song) != null || song.isBridgeTrack) {
       return isYouTubeSaved(song);
     }
     if (song.isLocal || song.id.isEmpty) {
@@ -779,14 +779,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           title: song.title,
           artist: song.artist,
           album: song.album,
+          duration: song.duration,
+          sourceType: song.isSoulseek ? 'soulseek' : song.sourceType,
         );
         _youtubeSaveStates[key] = YouTubeSaveState.polling;
         notifyListeners();
         _startYouTubeSavePolling(song, key, result.jobId, targetSaved, wasSaved);
       } else {
-        final songIdFallback =
-            song.id.isNotEmpty && !song.id.startsWith('yt:') ? song.id : null;
-        var removed = await _muslyBackendService.deleteSong(bridgeUrl, key);
+        final songIdFallback = song.id.isNotEmpty &&
+                !song.id.startsWith('yt:') &&
+                !song.id.startsWith('slsk:')
+            ? song.id
+            : null;
+        final deleteKey = song.isSoulseek && !key.startsWith('soulseek:')
+            ? 'soulseek:$key'
+            : key;
+        var removed = await _muslyBackendService.deleteSong(bridgeUrl, deleteKey);
         if (!removed && songIdFallback != null) {
           removed = await _muslyBackendService.deleteSong(
             bridgeUrl,
@@ -941,7 +949,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     );
 
     if (nextSong.isLocal != true) {
-      if (nextSong.isYouTube) {
+      if (nextSong.isBridgeTrack) {
         unawaited(
           _resolvePlayableUrl(nextSong).catchError((e) {
             debugPrint(
@@ -1244,10 +1252,28 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       (position) {
         if (_isRenderingRemotely) return;
 
+        final prevPosition = _position;
         _position = position;
         _positionController.add(position);
         _checkAndPreloadNextSong(position);
         _checkCrossfade(position);
+
+        // Fork: just_audio LoopMode.one loops seamlessly without emitting
+        // ProcessingState.completed or currentIndexStream. Detect the
+        // wrap-around from near the end back to the start so each repeated
+        // play resets scrobble tracking and scrobbles again.
+        if (_hasScrobbledCurrentSong &&
+            _currentSong != null &&
+            (_repeatMode == RepeatMode.one ||
+                (_repeatMode == RepeatMode.all && _queue.length == 1)) &&
+            _duration.inSeconds > 10 &&
+            prevPosition.inSeconds >=
+                (_duration.inSeconds - 5).clamp(5, _duration.inSeconds) &&
+            position.inSeconds <= 3) {
+          _hasScrobbledCurrentSong = false;
+          _resetScrobbleTracking(_currentSong!);
+          _performScrobble(_currentSong!, submission: false);
+        }
 
         if (lastSystemUpdate == null ||
             (position.inMilliseconds - lastSystemUpdate!.inMilliseconds).abs() >
@@ -1420,6 +1446,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     if (_concatenatingSource != null && !_isRenderingRemotely) {
       if (_repeatMode == RepeatMode.one) {
+        if (_currentSong != null) {
+          _hasScrobbledCurrentSong = false;
+          _resetScrobbleTracking(_currentSong!);
+          _performScrobble(_currentSong!, submission: false);
+        }
         await seek(Duration.zero);
         await play();
         return;
@@ -1434,6 +1465,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     if (_repeatMode == RepeatMode.one ||
         (_repeatMode == RepeatMode.all && _queue.length == 1)) {
+      if (_currentSong != null) {
+        _hasScrobbledCurrentSong = false;
+        _resetScrobbleTracking(_currentSong!);
+        _performScrobble(_currentSong!, submission: false);
+      }
       await seek(Duration.zero);
       await play();
     } else if (_currentIndex < _queue.length - 1 ||
@@ -1812,7 +1848,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       } else {
         _isCrossfadingOut = false;
 
-        if (song.isYouTube) {
+        if (song.isBridgeTrack) {
           _concatenatingSource = null;
           final playUrl = await _resolvePlayableUrl(song);
           await _audioPlayer.setUrl(playUrl);
@@ -1910,10 +1946,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       return Uri.file(song.path!).toString();
     }
 
-    if (song.isYouTube) {
-      final sourceId = song.sourceId ?? (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+    if (song.isBridgeTrack) {
+      final sourceId = _youtubeKey(song);
       if (sourceId == null || sourceId.isEmpty) {
-        throw Exception('Missing YouTube source id for playback');
+        throw Exception('Missing bridge source id for playback');
       }
 
       if (song.streamUrl != null && song.streamUrl!.isNotEmpty) {
@@ -1922,7 +1958,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
       final bridgeUrl = _bridgeBaseUrl();
       if (bridgeUrl == null) {
-        throw Exception('Bridge URL unavailable for YouTube playback');
+        throw Exception('Bridge URL unavailable for playback');
       }
       return await _muslyBackendService.resolveStreamUrl(
         bridgeUrl,
@@ -1931,6 +1967,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
         artist: song.artist,
         album: song.album,
         duration: song.duration,
+        sourceType: song.isSoulseek ? 'soulseek' : song.sourceType,
       );
     }
 
@@ -1940,7 +1977,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
   String? _bridgeBaseUrl() => _subsonicService.bridgeUrl;
 
   String? _youtubeKey(Song song) {
-    final sourceId = song.sourceId ?? (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+    final sourceId = song.sourceId ??
+        (song.id.startsWith('yt:')
+            ? song.id.substring(3)
+            : (song.id.startsWith('slsk:') ? song.id.substring(5) : null));
     if (sourceId == null || sourceId.isEmpty) {
       return null;
     }
@@ -2800,7 +2840,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     if (offlinePath != null) {
       return AudioSource.uri(Uri.file(offlinePath));
     }
-    if (song.isYouTube) {
+    if (song.isBridgeTrack) {
       final playUrl = await _resolvePlayableUrl(song);
       return AudioSource.uri(
         Uri.parse(playUrl),
@@ -2849,7 +2889,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
     if (_jukeboxService.enabled) return;
     try {
-      if (_currentSong!.isYouTube) {
+      if (_currentSong!.isBridgeTrack) {
         final playUrl = await _resolvePlayableUrl(_currentSong!);
         await _audioPlayer.setAudioSource(
           AudioSource.uri(
@@ -2945,9 +2985,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     final outgoing = _currentSong;
     if (outgoing == null) return;
 
-    if (_canScrobble(outgoing)) {
+    if (!_hasScrobbledCurrentSong && _canScrobble(outgoing)) {
+      _hasScrobbledCurrentSong = true;
       _performScrobble(outgoing, submission: true);
-    } else {
+    } else if (!_hasScrobbledCurrentSong) {
       debugPrint('[Player] Skipped scrobble for "${outgoing.title}" '
           '(not played long enough)');
     }
@@ -2962,7 +3003,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
 
   void _performScrobble(Song song, {required bool submission}) {
     // 1. Subsonic (Navidrome) scrobble for library songs
-    if (song.isLocal != true && !song.isYouTube) {
+    if (song.isLocal != true && !song.isBridgeTrack) {
       if (_offlineService.isOfflineMode) {
         _offlineService.queueScrobble(song.id, submission: submission);
       } else {
@@ -2980,12 +3021,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     // 2. Bridge (music-pipeline) scrobble for YouTube & local tracks
     final bridge = _bridgeBaseUrl();
     if (bridge != null) {
-      final sourceId = song.sourceId ??
-          (song.id.startsWith('yt:') ? song.id.substring(3) : null);
+      final rawSourceId = _youtubeKey(song);
+      final scrobbleVideoId = rawSourceId != null && song.isSoulseek
+          ? 'soulseek:$rawSourceId'
+          : rawSourceId;
       _muslyBackendService.scrobble(
         bridge,
-        videoId: sourceId,
-        songId: song.isYouTube ? null : song.id,
+        videoId: scrobbleVideoId,
+        songId: song.isBridgeTrack ? null : song.id,
         title: song.title,
         artist: song.artist,
         album: song.album,
@@ -3459,7 +3502,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
     try {
       final nextUrl = nextSong.isLocal == true && nextSong.path != null
           ? Uri.file(nextSong.path!).toString()
-          : (nextSong.isYouTube
+          : (nextSong.isBridgeTrack
               ? await _resolvePlayableUrl(nextSong)
               : await _subsonicService.resolveStreamUrlAsync(nextSong));
       final mimeType = nextSong.contentType ??

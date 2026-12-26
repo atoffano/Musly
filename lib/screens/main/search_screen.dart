@@ -18,7 +18,6 @@ import 'package:musly/screens/detail/playlist_screen.dart';
 import 'package:musly/screens/media/genres_screen.dart';
 import 'package:musly/screens/media/album_collection_screen.dart';
 import 'package:musly/screens/media/song_collection_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/media/radio_screen.dart';
 import 'package:musly/services/player_ui_settings_service.dart';
 import 'package:musly/l10n/app_localizations.dart';
@@ -439,19 +438,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   SizedBox(
                     width: cardWidth,
                     child: BrowseCategoryCard(
-                      title: 'Liked Songs',
-                      gradientColors: const [
-                        Color(0xFF450AF5),
-                        Color(0xFF8E8EE5)
-                      ],
-                      icon: CupertinoIcons.heart_fill,
-                      onTap: () => NavigationHelper.push(
-                          context, const FavoritesScreen()),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: BrowseCategoryCard(
                       title: 'Pop & Hits',
                       gradientColors: const [
                         Color(0xFF006450),
@@ -591,11 +577,12 @@ class _SearchScreenState extends State<SearchScreen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
-            // Fork: show every song returned (library + YouTube Music),
+            // Fork: show every song returned (library + YouTube Music / Soulseek),
             // not just the first 5/20.
             ...songs.map((song) {
               return SongTile(
                 song: song,
+                showSourceBadge: true,
                 onTap: () => _playSong(song),
               );
             }),
@@ -681,11 +668,24 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildSongTopResult(
       Song song, List<Song> queue, SubsonicService subsonicService) {
+    Widget? sourceBadge;
+    if (song.isSoulseek) {
+      sourceBadge = const Tooltip(
+        message: 'Soulseek',
+        child: SoulseekLogo(size: 16),
+      );
+    } else if (song.isYouTube) {
+      sourceBadge = const Tooltip(
+        message: 'YouTube Music',
+        child: YouTubeMusicLogo(size: 16),
+      );
+    }
     return TopResultCard(
       title: song.title,
       subtitle: song.artist ?? 'Unknown Artist',
       typeLabel: 'Song',
       imageUrl: song.coverArt,
+      sourceBadge: sourceBadge,
       onTap: () => _playSong(song),
       onPlayPressed: () => _playSong(song),
     );

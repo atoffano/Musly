@@ -6,7 +6,6 @@ import 'package:musly/providers/library_provider.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/models/playlist.dart';
 import 'package:musly/screens/detail/playlist_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/media/playlists_screen.dart';
 import 'package:musly/screens/media/radio_screen.dart';
 import 'package:musly/screens/settings/settings_screen.dart';
@@ -55,10 +54,6 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
 
   void _navigateToPlaylistsList() {
     _push(MaterialPageRoute(builder: (_) => const PlaylistsScreen()));
-  }
-
-  void _navigateToFavorites() {
-    _push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
   }
 
   void _navigateToRadio() {
@@ -184,7 +179,6 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
             navigatorKey: widget.navigatorKey,
             onLibraryTap: () => widget.onDestinationSelected(1),
             onPlaylistsTap: _navigateToPlaylistsList,
-            onFavoritesTap: _navigateToFavorites,
             onPlaylistTap: _navigateToPlaylist,
           ),
           Consumer<SubsonicService>(
@@ -361,7 +355,6 @@ class _LibrarySection extends StatelessWidget {
   final GlobalKey<NavigatorState>? navigatorKey;
   final VoidCallback onLibraryTap;
   final VoidCallback onPlaylistsTap;
-  final VoidCallback onFavoritesTap;
   final ValueChanged<Playlist> onPlaylistTap;
 
   const _LibrarySection({
@@ -370,7 +363,6 @@ class _LibrarySection extends StatelessWidget {
     this.navigatorKey,
     required this.onLibraryTap,
     required this.onPlaylistsTap,
-    required this.onFavoritesTap,
     required this.onPlaylistTap,
   });
 
@@ -451,14 +443,6 @@ class _LibrarySection extends StatelessWidget {
             isSelected: false,
             isCollapsed: isCollapsed,
             onTap: onPlaylistsTap,
-          ),
-          _NavItem(
-            icon: Icons.favorite_rounded,
-            activeIcon: Icons.favorite_rounded,
-            label: 'Liked Songs',
-            isSelected: false,
-            isCollapsed: isCollapsed,
-            onTap: onFavoritesTap,
           ),
           Expanded(
             child: Consumer<LibraryProvider>(

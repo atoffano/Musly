@@ -182,10 +182,17 @@ class MuslyBackendService {
   }
 
 
-  Future<SearchResult> searchSongs(String baseUrl, String query) async {
+  Future<SearchResult> searchSongs(
+    String baseUrl,
+    String query, {
+    String source = 'auto',
+  }) async {
     final response = await _dio.get(
       '$baseUrl/api/search',
-      queryParameters: {'query': query},
+      queryParameters: {
+        'query': query,
+        if (source.isNotEmpty) 'source': source,
+      },
     );
     final payload = _toMap(response.data);
     final songsJson = (payload['songs'] as List?) ?? const [];
@@ -233,7 +240,10 @@ class MuslyBackendService {
     String? artist,
     String? album,
     int? duration,
+    String? sourceType,
   }) async {
+    final isSoulseek =
+        sourceType?.toLowerCase() == 'soulseek' || videoId.startsWith('soulseek:');
     final response = await _dio.post(
       '$baseUrl/api/stream',
       data: {
@@ -242,7 +252,11 @@ class MuslyBackendService {
         if (artist != null) 'artist': artist,
         if (album != null) 'album': album,
         if (duration != null) 'duration': duration,
+        if (sourceType != null) 'sourceType': sourceType,
       },
+      options: isSoulseek
+          ? Options(receiveTimeout: const Duration(seconds: 95))
+          : null,
     );
     final payload = _toMap(response.data);
     final rawUrl = payload['streamUrl']?.toString() ?? '';
@@ -284,6 +298,8 @@ class MuslyBackendService {
     String? title,
     String? artist,
     String? album,
+    int? duration,
+    String? sourceType,
   }) async {
     final response = await _dio.post(
       '$baseUrl/api/save',
@@ -292,6 +308,8 @@ class MuslyBackendService {
         if (title != null) 'title': title,
         if (artist != null) 'artist': artist,
         if (album != null) 'album': album,
+        if (duration != null) 'duration': duration,
+        if (sourceType != null) 'sourceType': sourceType,
       },
     );
     return SaveResult.fromJson(_toMap(response.data));
@@ -395,6 +413,44 @@ class MuslyBackendService {
 
   Future<List<MoodPlaylist>> getFeaturedPlaylists(String baseUrl) async {
     final response = await _dio.get('$baseUrl/api/featured-playlists');
+    final payload = _toMap(response.data);
+    final playlistsJson = (payload['playlists'] as List?) ?? const [];
+    return playlistsJson
+        .whereType<Map>()
+        .map((raw) => MoodPlaylist.fromJson(_toMap(raw)))
+        .toList();
+  }
+
+  Future<List<MoodPlaylist>> getRecommendationPlaylists(
+    String baseUrl, {
+    String? provider,
+  }) async {
+    final response = await _dio.get(
+      '$baseUrl/api/recommendations/playlists',
+      queryParameters: {
+        if (provider != null && provider.isNotEmpty) 'provider': provider,
+      },
+      options: Options(receiveTimeout: const Duration(seconds: 60)),
+    );
+    final payload = _toMap(response.data);
+    final playlistsJson = (payload['playlists'] as List?) ?? const [];
+    return playlistsJson
+        .whereType<Map>()
+        .map((raw) => MoodPlaylist.fromJson(_toMap(raw)))
+        .toList();
+  }
+
+  Future<List<MoodPlaylist>> refreshRecommendations(
+    String baseUrl, {
+    String? provider,
+  }) async {
+    final response = await _dio.post(
+      '$baseUrl/api/recommendations/refresh',
+      queryParameters: {
+        if (provider != null && provider.isNotEmpty) 'provider': provider,
+      },
+      options: Options(receiveTimeout: const Duration(seconds: 90)),
+    );
     final payload = _toMap(response.data);
     final playlistsJson = (payload['playlists'] as List?) ?? const [];
     return playlistsJson
@@ -570,12 +626,14 @@ class MoodPlaylist {
   final String title;
   final String? description;
   final String? thumbnailUrl;
+  final String? provider;
 
   MoodPlaylist({
     required this.playlistId,
     required this.title,
     this.description,
     this.thumbnailUrl,
+    this.provider,
   });
 
   factory MoodPlaylist.fromJson(Map<dynamic, dynamic> json) {
@@ -592,6 +650,7 @@ class MoodPlaylist {
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString(),
       thumbnailUrl: thumb ?? json['thumbnailUrl']?.toString(),
+      provider: json['provider']?.toString(),
     );
   }
 }

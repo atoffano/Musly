@@ -9,7 +9,6 @@ import 'package:musly/widgets/common/album_artwork.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/screens/detail/album_screen.dart';
 import 'package:musly/screens/detail/playlist_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/media/album_collection_screen.dart';
 import 'library_search_delegate.dart';
 import 'package:musly/screens/detail/artist_screen.dart';
@@ -45,7 +44,6 @@ enum _SortOption {
 }
 
 enum _LibraryItemType {
-  likedSongs,
   downloadedSongs,
   allSongs,
   allAlbums,
@@ -330,20 +328,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final items = <_LibraryItem>[];
     final offlineService = OfflineService();
 
-    if (_selectedFilter == null || _selectedFilter == 'Playlists') {
-      items.add(
-        _LibraryItem(
-          type: _LibraryItemType.likedSongs,
-          title: l10n?.likedSongs ?? 'Liked Songs',
-          subtitle: 'Playlist • Favorites',
-          onTap: () => _navigate(context, const FavoritesScreen()),
-        ),
-      );
-    }
-
-    // Fork: keep "All Songs" pinned at the top (next to Liked Songs) like the
-    // pre-2.0 fork did. Upstream appends it after every artist, which buries
-    // it at the very bottom of large libraries.
+    // Fork: keep "All Songs" and "All Albums" pinned at the top of Library.
     if ((_selectedFilter == null || _selectedFilter == 'Playlists') &&
         !isYoutube) {
       items.add(
@@ -902,15 +887,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     bool isDark,
   ) {
     switch (item.type) {
-      case _LibraryItemType.likedSongs:
-        return _buildPinnedItemTile(
-          title: item.title,
-          subtitle: item.subtitle,
-          gradientColors: const [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-          icon: CupertinoIcons.heart_fill,
-          onTap: item.onTap,
-        );
-
       case _LibraryItemType.downloadedSongs:
         return _buildPinnedItemTile(
           title: item.title,
@@ -1164,27 +1140,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     bool isDark,
   ) {
     switch (item.type) {
-      case _LibraryItemType.likedSongs:
-        return _buildGridItemCard(
-          title: item.title,
-          subtitle: item.subtitle,
-          customArtwork: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.all(Radius.circular(8)),
-            ),
-            child: const Center(
-              child: Icon(CupertinoIcons.heart_fill,
-                  color: Colors.white, size: 36),
-            ),
-          ),
-          onTap: item.onTap,
-        );
-
       case _LibraryItemType.downloadedSongs:
         return _buildGridItemCard(
           title: item.title,

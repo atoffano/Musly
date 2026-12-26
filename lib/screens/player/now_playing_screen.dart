@@ -610,22 +610,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
               ],
             ),
           ),
-          IconButton(
-            tooltip: isStarred ? 'Remove from favorites' : 'Add to favorites',
-            icon: Icon(
-              isStarred
-                  ? Icons.favorite_rounded
-                  : Icons.favorite_border_rounded,
-              color: isStarred
-                  ? Theme.of(context).colorScheme.primary
-                  : Colors.white,
-              size: isLandscape ? 22 : 24,
-            ),
-            onPressed: () {
-              if (currentSong == null) return;
-              provider.toggleFavorite();
-            },
-          ),
           _buildLibraryActionButton(
             context,
             provider,

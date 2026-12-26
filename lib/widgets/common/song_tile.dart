@@ -6,6 +6,8 @@ import '../../providers/player_provider.dart';
 import '../../utils/formatters.dart';
 import 'album_artwork.dart';
 import 'animated_equalizer.dart';
+import 'soulseek_logo.dart';
+import 'youtube_music_logo.dart';
 import '../modals/song_options_modal.dart';
 
 import 'package:musly/services/tv_detection_service.dart';
@@ -22,6 +24,7 @@ class SongTile extends StatelessWidget {
   final bool showAlbum;
   final bool showDuration;
   final bool showTrackNumber;
+  final bool showSourceBadge;
   final bool enableSwipeToQueue;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -37,6 +40,7 @@ class SongTile extends StatelessWidget {
     this.showAlbum = false,
     this.showDuration = false,
     this.showTrackNumber = false,
+    this.showSourceBadge = false,
     this.enableSwipeToQueue = true,
     this.onTap,
     this.onLongPress,
@@ -221,6 +225,23 @@ class SongTile extends StatelessWidget {
     return null;
   }
 
+  Widget? _buildSourceIcon() {
+    if (!showSourceBadge) return null;
+    if (song.isSoulseek) {
+      return const Tooltip(
+        message: 'Soulseek',
+        child: SoulseekLogo(size: 14),
+      );
+    }
+    if (song.isYouTube) {
+      return const Tooltip(
+        message: 'YouTube Music',
+        child: YouTubeMusicLogo(size: 14),
+      );
+    }
+    return null;
+  }
+
   Widget? _buildSubtitle(BuildContext context) {
     final parts = <String>[];
     if (showArtist && song.artist != null && song.artist!.isNotEmpty) {
@@ -230,20 +251,43 @@ class SongTile extends StatelessWidget {
       parts.add(song.album!);
     }
 
-    if (parts.isEmpty) return null;
+    final sourceIcon = _buildSourceIcon();
+    if (parts.isEmpty && sourceIcon == null) return null;
 
-    return Text(
-      parts.join(' • '),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 12, color: Colors.grey),
+    final subtitleText = parts.isNotEmpty
+        ? parts.join(' • ')
+        : (song.isSoulseek ? 'Soulseek' : 'YouTube Music');
+
+    if (sourceIcon == null) {
+      return Text(
+        subtitleText,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, color: Colors.grey),
+      );
+    }
+
+    return Row(
+      children: [
+        sourceIcon,
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            subtitleText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+        ),
+      ],
     );
   }
 
   bool _canToggleLibrarySaved(Song song) {
-    return song.isYouTube ||
+    return song.isBridgeTrack ||
         (song.sourceId != null && song.sourceId!.isNotEmpty) ||
-        song.id.startsWith('yt:');
+        song.id.startsWith('yt:') ||
+        song.id.startsWith('slsk:');
   }
 
   Widget _buildTrailing(BuildContext context) {

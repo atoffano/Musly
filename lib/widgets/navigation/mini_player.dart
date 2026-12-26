@@ -398,41 +398,16 @@ class _MiniPlayerControls extends StatelessWidget {
         final playerUiSettings = PlayerUiSettingsService();
 
         return ValueListenableBuilder<bool>(
-          valueListenable: playerUiSettings.showMiniPlayerHeartNotifier,
-          builder: (context, showHeart, _) {
+          valueListenable: playerUiSettings.showMiniPlayerRepeatNotifier,
+          builder: (context, showRepeat, _) {
             return ValueListenableBuilder<bool>(
-              valueListenable: playerUiSettings.showMiniPlayerRepeatNotifier,
-              builder: (context, showRepeat, _) {
-                return ValueListenableBuilder<bool>(
-                  valueListenable:
-                      playerUiSettings.showMiniPlayerShuffleNotifier,
-                  builder: (context, showShuffle, _) {
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showHeart && !isRadio)
-                          Selector<PlayerProvider, bool>(
-                            selector: (_, p) => p.currentSong?.starred == true,
-                            builder: (context, isStarred, _) {
-                              return IconButton(
-                                onPressed: provider.toggleFavorite,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                    minWidth: 36, minHeight: 36),
-                                icon: Icon(
-                                  isStarred
-                                      ? Icons.favorite_rounded
-                                      : Icons.favorite_border_rounded,
-                                  size:
-                                      ScreenHelper.miniPlayerIconSize(context),
-                                ),
-                                color: isStarred
-                                    ? Theme.of(context).colorScheme.primary
-                                    : color,
-                              );
-                            },
-                          ),
-                        if (showShuffle && !isRadio)
+              valueListenable:
+                  playerUiSettings.showMiniPlayerShuffleNotifier,
+              builder: (context, showShuffle, _) {
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showShuffle && !isRadio)
                           Selector<PlayerProvider, bool>(
                             selector: (_, p) => p.shuffleEnabled,
                             builder: (context, shuffleEnabled, _) {
@@ -507,8 +482,6 @@ class _MiniPlayerControls extends StatelessWidget {
                 );
               },
             );
-          },
-        );
       },
     );
   }

@@ -16,6 +16,12 @@ class RecommendationsProvider extends ChangeNotifier {
   String? _featuredError;
   bool _featuredInitialized = false;
 
+  // ListenBrainz recommendation playlists on home page
+  List<MoodPlaylist> _listenBrainzPlaylists = [];
+  bool _loadingListenBrainz = false;
+  String? _listenBrainzError;
+  bool _listenBrainzInitialized = false;
+
   // Mood playlists state (when drilling into a category)
   List<MoodPlaylist> _moodPlaylists = [];
   bool _loadingPlaylists = false;
@@ -37,6 +43,12 @@ class RecommendationsProvider extends ChangeNotifier {
   String? get featuredError => _featuredError;
   bool get featuredInitialized => _featuredInitialized;
   bool get hasFeaturedData => _featuredPlaylists.isNotEmpty;
+
+  List<MoodPlaylist> get listenBrainzPlaylists => _listenBrainzPlaylists;
+  bool get loadingListenBrainz => _loadingListenBrainz;
+  String? get listenBrainzError => _listenBrainzError;
+  bool get listenBrainzInitialized => _listenBrainzInitialized;
+  bool get hasListenBrainzData => _listenBrainzPlaylists.isNotEmpty;
 
   List<MoodPlaylist> get moodPlaylists => _moodPlaylists;
   bool get loadingPlaylists => _loadingPlaylists;
@@ -61,6 +73,50 @@ class RecommendationsProvider extends ChangeNotifier {
       debugPrint('Failed to load featured playlists: $e');
     } finally {
       _loadingFeatured = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadListenBrainzPlaylists(String baseUrl) async {
+    if (_loadingListenBrainz) return;
+
+    _loadingListenBrainz = true;
+    _listenBrainzError = null;
+    notifyListeners();
+
+    try {
+      _listenBrainzPlaylists = await _backendService.getRecommendationPlaylists(
+        baseUrl,
+        provider: 'listenbrainz',
+      );
+      _listenBrainzInitialized = true;
+    } catch (e) {
+      _listenBrainzError = e.toString();
+      debugPrint('Failed to load ListenBrainz playlists: $e');
+    } finally {
+      _loadingListenBrainz = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshListenBrainzPlaylists(String baseUrl) async {
+    if (_loadingListenBrainz) return;
+
+    _loadingListenBrainz = true;
+    _listenBrainzError = null;
+    notifyListeners();
+
+    try {
+      _listenBrainzPlaylists = await _backendService.refreshRecommendations(
+        baseUrl,
+        provider: 'listenbrainz',
+      );
+      _listenBrainzInitialized = true;
+    } catch (e) {
+      _listenBrainzError = e.toString();
+      debugPrint('Failed to refresh ListenBrainz playlists: $e');
+    } finally {
+      _loadingListenBrainz = false;
       notifyListeners();
     }
   }

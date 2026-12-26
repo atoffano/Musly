@@ -5,8 +5,6 @@ import '../../models/song.dart';
 import '../../models/playlist.dart';
 import '../../services/subsonic_service.dart';
 import '../../l10n/app_localizations.dart';
-import '../../services/offline_service.dart' as musly_offline_service;
-import '../../providers/library_provider.dart' as musly_library_provider;
 
 class AddToMenu extends StatelessWidget {
   final Song song;
@@ -20,7 +18,6 @@ class AddToMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isStarred = song.starred ?? false;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -108,46 +105,6 @@ class AddToMenu extends StatelessWidget {
                     content:
                         Text(AppLocalizations.of(context)!.alreadyInLibrary)),
               );
-            },
-          ),
-          ListTile(
-            leading: Icon(isStarred
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded),
-            title: Text(isStarred
-                ? AppLocalizations.of(context)!.removeFromFavorites
-                : AppLocalizations.of(context)!.addToFavorites),
-            onTap: () async {
-              Navigator.of(context).pop();
-              final subsonic =
-                  Provider.of<SubsonicService>(context, listen: false);
-              try {
-                if (isStarred) {
-                  await subsonic.unstar(id: song.id);
-                } else {
-                  await subsonic.star(id: song.id);
-                  // Import LibraryProvider and OfflineService dynamically or manually
-                  try {
-                    final libraryProvider =
-                        Provider.of<musly_library_provider.LibraryProvider>(context, listen: false);
-                    await musly_offline_service.OfflineService().autoDownloadIfEnabled(
-                        song, subsonic, libraryProvider);
-                  } catch (e) {
-                    await musly_offline_service.OfflineService().autoDownloadIfEnabled(
-                        song, subsonic, null);
-                  }
-                }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content: Text(isStarred
-                            ? AppLocalizations.of(context)!.removeFromFavorites
-                            : AppLocalizations.of(context)!.addToFavorites)),
-                  );
-                }
-              } catch (e) {
-                debugPrint('Error toggling favorite: $e');
-              }
             },
           ),
         ],

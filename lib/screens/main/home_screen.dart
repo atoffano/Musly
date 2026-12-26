@@ -18,7 +18,6 @@ import 'package:musly/screens/detail/album_screen.dart';
 import 'package:musly/screens/detail/playlist_screen.dart';
 import 'package:musly/screens/detail/artist_screen.dart';
 import 'package:musly/screens/media/song_collection_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/settings/settings_screen.dart';
 import 'package:musly/screens/wrapped/wrapped_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -66,6 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         if (!recProvider.featuredInitialized) {
           recProvider.loadFeaturedPlaylists(bridgeUrl);
+        }
+        if (!recProvider.listenBrainzInitialized) {
+          recProvider.loadListenBrainzPlaylists(bridgeUrl);
         }
       }
     } catch (e) {
@@ -470,6 +472,114 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
 
+                        // ListenBrainz Recommendations Playlists section
+                        Consumer<RecommendationsProvider>(
+                          builder: (context, recProvider, _) {
+                            if (recProvider.loadingListenBrainz &&
+                                !recProvider.hasListenBrainzData) {
+                              return Padding(
+                                padding: EdgeInsets.symmetric(horizontal: hPad),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const ListenBrainzLogo(size: 20),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'ListenBrainz',
+                                          style: TextStyle(
+                                            fontSize: isDesktop ? 20 : 18,
+                                            fontWeight: FontWeight.bold,
+                                            color: isDark ? Colors.white : Colors.black87,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      height: (isDesktop ? 160.0 : 130.0) + 56.0,
+                                      child: ListView.builder(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: 5,
+                                        itemBuilder: (_, __) => Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                                          child: Container(
+                                            width: isDesktop ? 160.0 : 130.0,
+                                            height: isDesktop ? 160.0 : 130.0,
+                                            decoration: BoxDecoration(
+                                              color: isDark ? const Color(0xFF282828) : Colors.grey[200],
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 24),
+                                  ],
+                                ),
+                              );
+                            }
+
+                            if (!recProvider.hasListenBrainzData) {
+                              return const SizedBox.shrink();
+                            }
+
+                            final effectiveBridgeUrl = _resolveBridgeUrl();
+                            final cardSize = _homeCardSize(isDesktop);
+                            final totalHeight = _homeListHeight(isDesktop);
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                                  child: Row(
+                                    children: [
+                                      const ListenBrainzLogo(size: 20),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'ListenBrainz',
+                                        style: TextStyle(
+                                          fontSize: isDesktop ? 20 : 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? Colors.white : Colors.black87,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  height: totalHeight,
+                                  child: ListView.builder(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: EdgeInsets.symmetric(horizontal: hPad - 5),
+                                    itemCount: recProvider.listenBrainzPlaylists.length,
+                                    itemBuilder: (context, index) {
+                                      final playlist = recProvider.listenBrainzPlaylists[index];
+                                      return _FeaturedPlaylistSquareCard(
+                                        playlist: playlist,
+                                        size: cardSize,
+                                        onTap: () => NavigationHelper.push(
+                                          context,
+                                          PlaylistSongsScreen(
+                                            playlistTitle: playlist.title,
+                                            playlistId: playlist.playlistId,
+                                            bridgeUrl: effectiveBridgeUrl,
+                                            thumbnailUrl: playlist.thumbnailUrl,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                              ],
+                            );
+                          },
+                        ),
+
                         // YT Music Moods & Genres recommendations section
                         Consumer<RecommendationsProvider>(
                           builder: (context, recProvider, _) {
@@ -762,27 +872,6 @@ class _HomeScreenState extends State<HomeScreen> {
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              SizedBox(
-                width: cardWidth,
-                child: QuickAccessTile(
-                  title: 'Liked Songs',
-                  customArtwork: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    child: const Center(
-                      child: Icon(CupertinoIcons.heart_fill,
-                          color: Colors.white, size: 22),
-                    ),
-                  ),
-                  onTap: () =>
-                      NavigationHelper.push(context, const FavoritesScreen()),
-                ),
-              ),
               ...playlists.take(2).map((playlist) {
                 return SizedBox(
                   width: cardWidth,
@@ -794,7 +883,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }),
               if (recentAlbums.isNotEmpty)
-                ...recentAlbums.take(cols == 4 ? 5 : 3).map((album) {
+                ...recentAlbums.take(cols == 4 ? 6 : 4).map((album) {
                   return SizedBox(
                     width: cardWidth,
                     child: QuickAccessTile(
@@ -806,7 +895,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 })
               else
-                ...mixes.entries.take(cols == 4 ? 5 : 3).map((entry) {
+                ...mixes.entries.take(cols == 4 ? 6 : 4).map((entry) {
                   final songs = entry.value;
                   final firstCover =
                       songs.isNotEmpty ? songs.first.coverArt : null;

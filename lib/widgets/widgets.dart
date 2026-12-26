@@ -20,6 +20,8 @@ export 'common/pill_tab_bar.dart';
 export 'common/song_tile.dart';
 export 'common/user_profile_avatar.dart';
 export 'common/youtube_music_logo.dart';
+export 'common/soulseek_logo.dart';
+export 'common/listenbrainz_logo.dart';
 
 export 'dialogs/privacy_policy_dialog.dart';
 export 'dialogs/support_dialog.dart';
