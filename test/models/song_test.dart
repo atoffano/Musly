@@ -142,5 +142,31 @@ void main() {
       expect(byType.isSoulseek, true);
       expect(byType.isBridgeTrack, true);
     });
+
+    test('should parse bitDepth, samplingRate and detect lossless codecs', () {
+      final flac = Song.fromJson({
+        'id': 'nav-flac',
+        'title': 'Hi-Res Song',
+        'suffix': 'flac',
+        'bitRate': 2850,
+        'bitDepth': 24,
+        'samplingRate': 96000,
+      });
+      expect(flac.bitDepth, 24);
+      expect(flac.samplingRate, 96000);
+      expect(flac.isLossless, true);
+      expect(flac.toJson()['bitDepth'], 24);
+      expect(flac.toJson()['samplingRate'], 96000);
+
+      final mp3 = Song.fromJson({
+        'id': 'nav-mp3',
+        'title': 'Lossy Song',
+        'suffix': 'mp3',
+        'bitRate': 320,
+      });
+      expect(mp3.isLossless, false);
+      expect(mp3.bitDepth, isNull);
+      expect(mp3.samplingRate, isNull);
+    });
   });
 }

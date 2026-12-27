@@ -13,6 +13,8 @@ class Song {
   final String? coverArt;
   final int? duration;
   final int? bitRate;
+  final int? bitDepth;
+  final int? samplingRate;
   final String? suffix;
   final String? contentType;
   final int? size;
@@ -45,6 +47,8 @@ class Song {
     this.coverArt,
     this.duration,
     this.bitRate,
+    this.bitDepth,
+    this.samplingRate,
     this.suffix,
     this.contentType,
     this.size,
@@ -94,7 +98,9 @@ class Song {
       genre: json['genre']?.toString(),
       coverArt: json['coverArt']?.toString(),
       duration: json['duration'] as int?,
-      bitRate: json['bitRate'] as int?,
+      bitRate: (json['bitRate'] as num?)?.toInt(),
+      bitDepth: (json['bitDepth'] as num?)?.toInt(),
+      samplingRate: (json['samplingRate'] as num?)?.toInt(),
       suffix: json['suffix']?.toString(),
       contentType: json['contentType']?.toString(),
       size: json['size'] as int?,
@@ -144,6 +150,8 @@ class Song {
       'coverArt': coverArt,
       'duration': duration,
       'bitRate': bitRate,
+      if (bitDepth != null) 'bitDepth': bitDepth,
+      if (samplingRate != null) 'samplingRate': samplingRate,
       'suffix': suffix,
       'contentType': contentType,
       'size': size,
@@ -187,6 +195,8 @@ class Song {
     String? coverArt,
     int? duration,
     int? bitRate,
+    int? bitDepth,
+    int? samplingRate,
     String? suffix,
     String? contentType,
     int? size,
@@ -219,6 +229,8 @@ class Song {
       coverArt: coverArt ?? this.coverArt,
       duration: duration ?? this.duration,
       bitRate: bitRate ?? this.bitRate,
+      bitDepth: bitDepth ?? this.bitDepth,
+      samplingRate: samplingRate ?? this.samplingRate,
       suffix: suffix ?? this.suffix,
       contentType: contentType ?? this.contentType,
       size: size ?? this.size,
@@ -245,4 +257,15 @@ class Song {
   bool get isSoulseek => sourceType == 'soulseek' || id.startsWith('slsk:');
 
   bool get isBridgeTrack => isYouTube || isSoulseek;
+
+  bool get isLossless {
+    final ext = suffix?.toLowerCase();
+    return ext == 'flac' ||
+        ext == 'alac' ||
+        ext == 'wav' ||
+        ext == 'aiff' ||
+        ext == 'ape' ||
+        ext == 'dsf' ||
+        ext == 'dff';
+  }
 }

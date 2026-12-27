@@ -607,6 +607,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                     color: Colors.white.withValues(alpha: 0.75),
                   ),
                 ),
+                _buildAudioQualityBadge(
+                  provider,
+                  currentSong,
+                  isLandscape: isLandscape,
+                ),
               ],
             ),
           ),
@@ -617,6 +622,78 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
             isLandscape: isLandscape,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAudioQualityBadge(
+    PlayerProvider provider,
+    Song? song, {
+    required bool isLandscape,
+  }) {
+    if (song == null) return const SizedBox.shrink();
+
+    final isUnsavedBridge = song.isBridgeTrack && !provider.isInLibrary(song);
+    String? label;
+    Color accent = Colors.white.withValues(alpha: 0.65);
+
+    if (isUnsavedBridge) {
+      label = song.isSoulseek ? 'SLSK STREAM' : 'YT STREAM';
+      accent = Colors.white.withValues(alpha: 0.6);
+    } else if (song.isLossless) {
+      final codec = (song.suffix ?? 'FLAC').toUpperCase();
+      final isHiRes = (song.bitDepth != null && song.bitDepth! >= 24) ||
+          (song.samplingRate != null && song.samplingRate! >= 88200);
+      if (song.bitDepth != null && song.samplingRate != null) {
+        final khz = song.samplingRate! % 1000 == 0
+            ? '${song.samplingRate! ~/ 1000}'
+            : (song.samplingRate! / 1000).toStringAsFixed(1);
+        label = '$codec • ${song.bitDepth}-bit/${khz}kHz';
+      } else if (song.bitRate != null && song.bitRate! > 0) {
+        label = '$codec • ${song.bitRate} kbps';
+      } else {
+        label = '$codec • LOSSLESS';
+      }
+      accent = isHiRes
+          ? const Color(0xFFFFD54F)
+          : const Color(0xFF4ADE80);
+    } else if ((song.suffix != null && song.suffix!.isNotEmpty) ||
+        (song.bitRate != null && song.bitRate! > 0)) {
+      final codec = (song.suffix ?? 'AUDIO').toUpperCase();
+      if (song.bitRate != null && song.bitRate! > 0) {
+        label = '$codec • ${song.bitRate} kbps';
+        accent = song.bitRate! >= 256
+            ? Colors.white.withValues(alpha: 0.8)
+            : Colors.white.withValues(alpha: 0.55);
+      } else {
+        label = codec;
+        accent = Colors.white.withValues(alpha: 0.65);
+      }
+    }
+
+    if (label == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: EdgeInsets.only(top: isLandscape ? 3 : 5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.4),
+            width: 0.7,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: isLandscape ? 9.5 : 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+            color: accent,
+          ),
+        ),
       ),
     );
   }

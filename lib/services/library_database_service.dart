@@ -6,7 +6,7 @@ import '../models/models.dart';
 
 class LibraryDatabaseService {
   static const String _dbName = 'musly_library.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
   static const int _batchSize = 1000;
 
   Database? _db;
@@ -48,6 +48,14 @@ class LibraryDatabaseService {
             .execute('ALTER TABLE albums ADD COLUMN starred INTEGER DEFAULT 0');
       } catch (_) {}
     }
+    if (oldVersion < 4) {
+      try {
+        await db.execute('ALTER TABLE songs ADD COLUMN bitDepth INTEGER');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE songs ADD COLUMN samplingRate INTEGER');
+      } catch (_) {}
+    }
   }
 
   Future<void> _createSchema(Database db) async {
@@ -65,6 +73,8 @@ class LibraryDatabaseService {
         coverArt TEXT,
         duration INTEGER,
         bitRate INTEGER,
+        bitDepth INTEGER,
+        samplingRate INTEGER,
         suffix TEXT,
         contentType TEXT,
         size INTEGER,
@@ -541,6 +551,8 @@ class LibraryDatabaseService {
       'coverArt': song.coverArt,
       'duration': song.duration,
       'bitRate': song.bitRate,
+      'bitDepth': song.bitDepth,
+      'samplingRate': song.samplingRate,
       'suffix': song.suffix,
       'contentType': song.contentType,
       'size': song.size,
@@ -576,6 +588,8 @@ class LibraryDatabaseService {
       coverArt: m['coverArt'] as String?,
       duration: m['duration'] as int?,
       bitRate: m['bitRate'] as int?,
+      bitDepth: m['bitDepth'] as int?,
+      samplingRate: m['samplingRate'] as int?,
       suffix: m['suffix'] as String?,
       contentType: m['contentType'] as String?,
       size: m['size'] as int?,
