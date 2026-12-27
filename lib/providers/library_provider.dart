@@ -417,8 +417,9 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
         offset += pageSize;
       }
 
-      // Immediately publish albums so Albums view is instantly populated
+      // Immediately publish albums and prune removed server albums
       if (allAlbums.isNotEmpty) {
+        await _db.pruneServerAlbumsNotIn(allAlbums.map((a) => a.id).toSet());
         _cachedAllAlbums = List.from(allAlbums);
         notifyListeners();
       }
@@ -436,16 +437,17 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
       }
 
       if (seenSongIds.isEmpty) {
-        final albumCount = await _db.getAlbumCount();
+        final sourceAlbums =
+            allAlbums.isNotEmpty ? allAlbums : await _db.getAllAlbums();
         const albumBatchSize = 50;
         const concurrency = 6;
         for (int batchOffset = 0;
-            batchOffset < albumCount;
+            batchOffset < sourceAlbums.length;
             batchOffset += albumBatchSize) {
-          final albums = await _db.getAlbumsPaginated(
-            limit: albumBatchSize,
-            offset: batchOffset,
-          );
+          final batchEnd = (batchOffset + albumBatchSize < sourceAlbums.length)
+              ? batchOffset + albumBatchSize
+              : sourceAlbums.length;
+          final albums = sourceAlbums.sublist(batchOffset, batchEnd);
           for (int i = 0; i < albums.length; i += concurrency) {
             final end = (i + concurrency < albums.length)
                 ? i + concurrency
@@ -478,6 +480,10 @@ class LibraryProvider extends ChangeNotifier implements AndroidAutoLibraryDelega
             notifyListeners();
           }
         }
+      }
+
+      if (seenSongIds.isNotEmpty) {
+        await _db.pruneServerSongsNotIn(seenSongIds);
       }
 
       _cachedAllAlbums = allAlbums.isNotEmpty

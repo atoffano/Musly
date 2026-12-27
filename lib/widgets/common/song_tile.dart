@@ -239,6 +239,16 @@ class SongTile extends StatelessWidget {
         child: YouTubeMusicLogo(size: 14),
       );
     }
+    if (song.saved == true || song.id.isNotEmpty) {
+      return const Tooltip(
+        message: 'In Library',
+        child: Icon(
+          Icons.library_music_rounded,
+          size: 14,
+          color: Color(0xFF1DB954),
+        ),
+      );
+    }
     return null;
   }
 

@@ -456,13 +456,61 @@ class LibraryDatabaseService {
   Future<void> clearServerData() async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.delete('songs',
-          where: 'isLocal = 0 AND (starred IS NULL OR starred = 0)');
-      await txn.delete('albums',
-          where: 'isLocal = 0 AND (starred IS NULL OR starred = 0)');
+      await txn.delete('songs', where: 'isLocal = 0');
+      await txn.delete('albums', where: 'isLocal = 0');
       await txn.delete('artists', where: 'isLocal = 0');
       await txn.delete('playlists',
           where: "owner != 'Local' AND owner IS NOT NULL");
+    });
+  }
+
+  Future<void> pruneServerAlbumsNotIn(Set<String> validIds) async {
+    final db = await database;
+    final rows = await db.query(
+      'albums',
+      columns: ['id'],
+      where: 'isLocal = 0',
+    );
+    final staleIds = rows
+        .map((r) => r['id'] as String)
+        .where((id) => !validIds.contains(id))
+        .toList();
+    if (staleIds.isEmpty) return;
+    await db.transaction((txn) async {
+      for (var i = 0; i < staleIds.length; i += _batchSize) {
+        final batch = txn.batch();
+        final end =
+            (i + _batchSize < staleIds.length) ? i + _batchSize : staleIds.length;
+        for (var j = i; j < end; j++) {
+          batch.delete('albums', where: 'id = ?', whereArgs: [staleIds[j]]);
+        }
+        await batch.commit(noResult: true);
+      }
+    });
+  }
+
+  Future<void> pruneServerSongsNotIn(Set<String> validIds) async {
+    final db = await database;
+    final rows = await db.query(
+      'songs',
+      columns: ['id'],
+      where: 'isLocal = 0',
+    );
+    final staleIds = rows
+        .map((r) => r['id'] as String)
+        .where((id) => !validIds.contains(id))
+        .toList();
+    if (staleIds.isEmpty) return;
+    await db.transaction((txn) async {
+      for (var i = 0; i < staleIds.length; i += _batchSize) {
+        final batch = txn.batch();
+        final end =
+            (i + _batchSize < staleIds.length) ? i + _batchSize : staleIds.length;
+        for (var j = i; j < end; j++) {
+          batch.delete('songs', where: 'id = ?', whereArgs: [staleIds[j]]);
+        }
+        await batch.commit(noResult: true);
+      }
     });
   }
 

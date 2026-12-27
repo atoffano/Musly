@@ -1878,13 +1878,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
       } else {
         _isCrossfadingOut = false;
 
+        final queueHasBridgeTracks = _queue.any((s) => s.isBridgeTrack);
         if (song.isBridgeTrack) {
           _concatenatingSource = null;
           final playUrl = await _resolvePlayableUrl(song);
           await _audioPlayer.setUrl(playUrl);
           await _applyReplayGain(song);
           await _ensureAudioFocus(() => _audioPlayer.play());
-        } else if (_gaplessEnabled) {
+        } else if (_gaplessEnabled && !queueHasBridgeTracks) {
           try {
             await _buildAndSetConcatenatingSource(initialIndex: _currentIndex);
           } catch (e) {
@@ -1903,6 +1904,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver implemen
           await _applyReplayGain(song);
           await _ensureAudioFocus(() => _audioPlayer.play());
         } else {
+          _concatenatingSource = null;
           final String playUrl;
           if (song.isLocal == true && song.path != null) {
             playUrl = Uri.file(song.path!).toString();
